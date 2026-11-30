@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import type { Platform } from '../types/catalog'
 import { PLATFORMS } from '../types/catalog'
-import { getStoreTheme } from '../theme/store'
+import { appearanceTheme } from './appearance'
 
 const STORAGE_KEY = 'playerroom.libraryPlatform'
 
@@ -29,7 +29,7 @@ export function setLibraryPlatform(platform: Platform) {
 }
 
 export function applyLibraryNav(title?: string) {
-  const theme = getStoreTheme(libraryPlatform.value)
+  const theme = appearanceTheme.value
   uni.setNavigationBarColor({
     frontColor: theme.navText === 'white' ? '#ffffff' : '#000000',
     backgroundColor: theme.navBg,

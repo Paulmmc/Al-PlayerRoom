@@ -200,7 +200,7 @@
   <view v-else class="page empty" :style="{ background: theme.pageBg }">
     <text class="empty-text">游戏不存在</text>
   </view>
-  <PlanSheet v-if="planOpen" :initial-date="Date.now()" :game-id="gameId" @close="planOpen = false" @saved="planSaved" />
+  <PlanSheet v-if="planOpen" ref="planSheet" :initial-date="Date.now()" :game-id="gameId" @close="planOpen = false" @saved="planSaved" />
 </template>
 
 <script setup lang="ts">
@@ -220,7 +220,7 @@ import {
   updateGame,
   updateJournalEntry,
 } from '../../services/catalog'
-import { getStoreTheme } from '../../theme/store'
+import { appearanceTheme } from '../../services/appearance'
 import { libraryPlatform, applyLibraryNav } from '../../services/library-theme'
 import SlidePick from '../../components/SlidePick.vue'
 import type { ChoiceOption } from '../../components/choice-menus'
@@ -249,7 +249,7 @@ const statusOptions = PLAY_STATUSES.map((item) => ({
 }))
 const segTrack = computed(() => theme.value.tabBg)
 
-const theme = computed(() => getStoreTheme(libraryPlatform.value))
+const theme = appearanceTheme
 
 const platformText = computed(() =>
   game.value ? platformLabel(game.value.platform) : '',
@@ -278,8 +278,8 @@ const maskStyle = computed(() => {
 })
 
 const tagStyle = computed(() => ({
-  color: libraryPlatform.value === 'switch' ? theme.value.accent : theme.value.muted,
-  background: libraryPlatform.value === 'switch' ? '#ffe8ea' : theme.value.pageBg,
+  color: theme.value.muted,
+  background: theme.value.pageBg,
 }))
 
 function todayText() {
@@ -402,7 +402,7 @@ function pickJournalImage() {
   })
 }
 
-function saveJournal() {
+async function saveJournal() {
   if (!game.value) return
   const text = journalText.value.trim()
   const image = journalImage.value
@@ -412,8 +412,8 @@ function saveJournal() {
   }
   const at = dayStamp(journalDate.value)
   const updated = editingJournalId.value
-    ? updateJournalEntry(game.value.id, editingJournalId.value, { at, text, image })
-    : addJournalEntry(game.value.id, { at, text, image })
+    ? await updateJournalEntry(game.value.id, editingJournalId.value, { at, text, image })
+    : await addJournalEntry(game.value.id, { at, text, image })
   if (!updated) {
     uni.showToast({ title: '保存失败', icon: 'none' })
     return
@@ -428,9 +428,9 @@ function confirmRemoveJournal(entryId: string) {
     title: '删除记录',
     content: '确定删掉这一条手账吗？游戏还会留在库里。',
     confirmColor: '#e60012',
-    success: (res) => {
+    success: async (res) => {
       if (!res.confirm || !game.value) return
-      if (!removeJournalEntry(game.value.id, entryId)) {
+      if (!(await removeJournalEntry(game.value.id, entryId))) {
         uni.showToast({ title: '删除失败', icon: 'none' })
         return
       }
@@ -440,9 +440,9 @@ function confirmRemoveJournal(entryId: string) {
   })
 }
 
-function refresh() {
+async function refresh() {
   if (!gameId.value) return
-  reloadFromStorage()
+  await reloadFromStorage()
   game.value = getGame(gameId.value)
   note.value = game.value?.note ?? ''
   if (game.value) {
@@ -459,9 +459,9 @@ onShow(() => {
   refresh()
 })
 
-function setStatus(next: string) {
+async function setStatus(next: string) {
   if (!game.value || game.value.status === next) return
-  const updated = updateGame(game.value.id, { status: next as PlayStatus })
+  const updated = await updateGame(game.value.id, { status: next as PlayStatus })
   if (!updated) {
     uni.showToast({ title: '保存失败', icon: 'none' })
     return
@@ -480,17 +480,18 @@ function planSaved(message: string) {
 }
 
 onHide(() => { planOpen.value = false })
+const planSheet = ref<{ back: () => void } | null>(null)
 onBackPress(() => {
   if (!planOpen.value) return false
-  planOpen.value = false
+  planSheet.value?.back()
   return true
 })
 
-function setShelf(next: string) {
+async function setShelf(next: string) {
   if (!game.value) return
   const on = next === 'on'
   if (game.value.onShelf === on) return
-  const updated = setOnShelf(game.value.id, on)
+  const updated = await setOnShelf(game.value.id, on)
   if (on && !updated) {
     uni.showToast({ title: '这个平台的书架最多 8 本', icon: 'none' })
     return
@@ -501,12 +502,12 @@ function setShelf(next: string) {
   }
   game.value = updated
 }
-function saveNote() {
+async function saveNote() {
   if (!game.value) return
   const next = note.value.trim().slice(0, 40)
   note.value = next
   if (next === game.value.note) return
-  const updated = updateGame(game.value.id, { note: next })
+  const updated = await updateGame(game.value.id, { note: next })
   if (!updated) {
     uni.showToast({ title: '保存失败', icon: 'none' })
     return
@@ -523,11 +524,11 @@ function confirmDelete() {
   if (!gameId.value) return
   uni.showModal({
     title: '删除游戏',
-    content: '确定从游戏库中移除这款游戏吗？资料库里的条目不会被删掉。',
+    content: '从我的游戏库移除后，公共资料还在。手账和排期会留着，以后再次加入会恢复。',
     confirmColor: '#e60012',
-    success: (res) => {
+    success: async (res) => {
       if (!res.confirm) return
-      const ok = removeGame(gameId.value)
+      const ok = await removeGame(gameId.value)
       if (!ok) {
         uni.showToast({ title: '删除失败', icon: 'none' })
         return

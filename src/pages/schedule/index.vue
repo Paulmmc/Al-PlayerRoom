@@ -24,22 +24,34 @@
       </view>
       <scroll-view class="list" scroll-y :scroll-top="scrollTop" :scroll-into-view="scrollTarget" @scroll="onScroll">
         <view class="list-content">
-          <view v-for="day in visibleDays" :id="dayId(day)" :key="day" class="day-group">
-            <view class="section-heading"><text>{{ dayLabel(day) }}</text><text class="muted">{{ rowsOn(day).length }}款游戏</text></view>
-            <view v-for="row in rowsOn(day)" :key="row.game.id + row.plan.id" class="card" @longpress="more(row)">
-              <image v-if="row.game.coverImage" class="cover" :src="row.game.coverImage" mode="aspectFill" @click="openGame(row)" />
-              <view v-else class="cover" :style="{ background: row.game.coverColor }" @click="openGame(row)" />
-              <view class="card-copy">
-                <text class="card-title" @click="openGame(row)">{{ row.game.title }}</text>
-                <text class="muted">{{ PLATFORM_LABELS[row.game.platform] }}</text>
-                <text v-if="day < today && !row.plan.played" class="muted">还没玩</text>
-                <view class="actions">
-                  <button class="play" @click.stop="toggle(row)">{{ row.plan.played ? '撤销已游玩' : '玩过了' }}</button>
-                  <button class="more" aria-label="更多排期操作" @click.stop="more(row)">···</button>
-                </view>
-              </view>
-            </view>
-          </view>
+          <ScheduleDay
+            v-for="day in visibleDays"
+            :key="day"
+            :day-id="dayId(day)"
+            :label="dayLabel(day)"
+            :rows="rowsOn(day)"
+            :play-busy-id="playBusy"
+            :task-busy-key="taskBusy"
+            :date-busy-id="dateBusy"
+            :removing-id="removing"
+            :composers="composers"
+            :editors="editors"
+            @open="openGame"
+            @remove="remove"
+            @date="changeDate"
+            @task="toggleTask"
+            @menu="taskMenu"
+            @remove-task="deleteTask"
+            @edit-text="beginEdit"
+            @editor-input="setEditorText"
+            @save-edit="saveEdit"
+            @cancel-edit="cancelEdit"
+            @compose="beginCompose"
+            @composer-input="setComposerText"
+            @submit="submitCompose"
+            @cancel="cancelCompose"
+            @play="markPlayed"
+          />
           <view v-if="view === 'week' && !rowsOn(selectedDay).length" class="empty">
             <text>{{ weekEmpty }}</text>
             <button v-if="!counts.get(selectedDay)" class="link" @click="openCreate">安排游玩</button>
@@ -50,19 +62,34 @@
             <view id="future-end" />
             <button v-if="past.length" id="history-heading" class="history" @click="historyOpen = !historyOpen">之前的安排 {{ pastCount }} {{ historyOpen ? '⌃' : '⌄' }}</button>
             <template v-if="historyOpen">
-              <view v-for="day in past.slice(0, pastLimit)" :id="dayId(day)" :key="day" class="day-group">
-                <view class="section-heading"><text>{{ dayLabel(day) }}</text><text class="muted">{{ rowsOn(day).length }}款游戏</text></view>
-                <view v-for="row in rowsOn(day)" :key="row.game.id + row.plan.id" class="card" @longpress="more(row)">
-                  <image v-if="row.game.coverImage" class="cover" :src="row.game.coverImage" mode="aspectFill" @click="openGame(row)" />
-                  <view v-else class="cover" :style="{ background: row.game.coverColor }" @click="openGame(row)" />
-                  <view class="card-copy">
-                    <text class="card-title" @click="openGame(row)">{{ row.game.title }}</text>
-                    <text class="muted">{{ PLATFORM_LABELS[row.game.platform] }}</text>
-                    <text v-if="!row.plan.played" class="muted">还没玩</text>
-                    <view class="actions"><button class="play" @click.stop="toggle(row)">{{ row.plan.played ? '撤销已游玩' : '玩过了' }}</button><button class="more" aria-label="更多排期操作" @click.stop="more(row)">···</button></view>
-                  </view>
-                </view>
-              </view>
+              <ScheduleDay
+                v-for="day in past.slice(0, pastLimit)"
+                :key="day"
+                :day-id="dayId(day)"
+                :label="dayLabel(day)"
+                :rows="rowsOn(day)"
+                :play-busy-id="playBusy"
+                :task-busy-key="taskBusy"
+                :date-busy-id="dateBusy"
+                :removing-id="removing"
+                :composers="composers"
+                :editors="editors"
+                @open="openGame"
+                @remove="remove"
+                @date="changeDate"
+                @task="toggleTask"
+                @menu="taskMenu"
+                @remove-task="deleteTask"
+                @edit-text="beginEdit"
+                @editor-input="setEditorText"
+                @save-edit="saveEdit"
+                @cancel-edit="cancelEdit"
+                @compose="beginCompose"
+                @composer-input="setComposerText"
+                @submit="submitCompose"
+                @cancel="cancelCompose"
+                @play="markPlayed"
+              />
               <button v-if="past.length > pastLimit" class="load" @click="pastLimit += 14">加载更多历史安排</button>
               <view id="history-end" />
             </template>
@@ -72,8 +99,8 @@
       </scroll-view>
     </view>
     <button class="fab" @click="openCreate">＋ 排一期</button>
-    <view v-if="deleted" class="undo"><text>已删除</text><button @click="undoDelete">撤销</button></view>
-    <PlanSheet v-if="sheet" :initial-date="sheet.at" :game-id="sheet.gameId" :moving-plan="sheet.plan" @close="sheet = null" @saved="saved" />
+    <view v-if="undo" class="undo"><text>{{ undo.text }}</text><button @click="undoLast">撤销</button></view>
+    <PlanSheet v-if="sheet" ref="planSheet" :initial-date="sheet.at" :game-id="sheet.gameId" @close="sheet = null" @saved="saved" />
   </view>
 </template>
 
@@ -83,21 +110,36 @@ import { onBackPress, onHide, onLoad, onShow } from '@dcloudio/uni-app';
 import NavMenu from '../../components/NavMenu.vue';
 import SlidePick from '../../components/SlidePick.vue';
 import PlanSheet from '../../components/PlanSheet.vue';
+import ScheduleDay from '../../components/ScheduleDay.vue';
 import { isStoredGame } from '../../composables/usePlanRangeForm';
 import { useRootPageMotion } from '../../composables/useRootPageMotion';
-import { dateInputText, listMyGames, localMidnight, newerPlanFirst, parseDateInput, reloadFromStorage, removePlayPlan, reschedulePlayPlan, restorePlayPlan, togglePlayPlan } from '../../services/catalog';
-import { libraryPlatform } from '../../services/library-theme';
-import { getStoreTheme } from '../../theme/store';
-import { PLATFORM_LABELS } from '../../types/catalog';
-import type { Game, PlayPlan } from '../../types/catalog';
+import { addPlanTask, dateInputText, listMyGames, localMidnight, newerPlanFirst, parseDateInput, reloadFromStorage, removePlanTask, removePlayPlan, reschedulePlayPlan, restorePlayPlan, setPlanPlayed, setPlanTask, updatePlanTaskText } from '../../services/catalog';
+import { appearanceTheme } from '../../services/appearance';
+import type { Game, PlanTask, PlayPlan } from '../../types/catalog';
+type Composer = { text: string; key: string; saving: boolean };
+type Editor = { taskId: string; text: string; saving: boolean };
 type Row = {
   game: Game;
   plan: PlayPlan;
 };
 type View = 'week' | 'all';
 const { motionClass } = useRootPageMotion();
-const theme = computed(() => getStoreTheme(libraryPlatform.value));
-const screenStyle = computed(() => ({ background: theme.value.pageBg, '--page': theme.value.pageBg, '--card': theme.value.cardBg, '--text': theme.value.text, '--muted': theme.value.muted, '--accent': theme.value.accent, '--on-accent': theme.value.tabActiveText, '--track': theme.value.tabBg }));
+const theme = appearanceTheme;
+const screenStyle = computed(() => {
+  const look = theme.value;
+  return {
+    background: look.pageBg,
+    '--page': look.pageBg,
+    '--card': look.cardBg,
+    '--text': look.text,
+    '--muted': look.muted,
+    '--accent': look.accent,
+    '--on-accent': look.tabActiveText,
+    '--track': look.tabBg,
+    '--nest': look.nestBg,
+    '--done': look.doneText,
+  };
+});
 const pickColors = computed(() => ({ track: theme.value.tabBg, thumb: theme.value.tabActiveBg, active: theme.value.tabActiveText, muted: theme.value.muted, accent: theme.value.accent }));
 const views = [{ value: 'week', label: '按周' }, { value: 'all', label: '全部' }];
 const filters = [{ value: 'all', label: '全部' }, { value: 'open', label: '未游玩' }, { value: 'played', label: '已游玩' }];
@@ -118,9 +160,20 @@ const sheet = ref<{
   gameId?: string;
   plan?: PlayPlan;
 } | null>(null);
-const deleted = ref<{
+const playBusy = ref('');
+const taskBusy = ref('');
+const dateBusy = ref('');
+const removing = ref('');
+const composers = ref<Record<string, Composer>>({});
+const editors = ref<Record<string, Editor>>({});
+const lanes = new Map<string, Promise<void>>();
+const undo = ref<{
+  text: string;
+  kind: 'delete' | 'played';
   gameId: string;
-  plan: PlayPlan;
+  plan?: PlayPlan;
+  planId?: string;
+  played?: boolean;
 } | null>(null);
 let undoTimer: ReturnType<typeof setTimeout> | undefined;
 let hidden = false;
@@ -178,8 +231,43 @@ function refresh() {
   if (selectedDay.value === today.value)
     selectedDay.value = now;
   today.value = now;
-  reloadFromStorage();
+  return reloadFromStorage().then(() => {
+    library.value = listMyGames();
+  });
+}
+function showFromCache() {
   library.value = listMyGames();
+}
+function writeTask(gameId: string, planId: string, taskId: string, done: boolean) {
+  library.value = library.value.map((game) => {
+    if (game.id !== gameId) return game;
+    return {
+      ...game,
+      plans: (game.plans ?? []).map((plan) => plan.id === planId
+        ? { ...plan, tasks: (plan.tasks ?? []).map((item) => item.id === taskId ? { ...item, done } : item) }
+        : plan),
+    };
+  });
+}
+function writePlayed(gameId: string, planId: string, played: boolean, tasks?: { id: string; done: boolean }[]) {
+  library.value = library.value.map((game) => {
+    if (game.id !== gameId) return game;
+    return {
+      ...game,
+      plans: (game.plans ?? []).map((plan) => {
+        if (plan.id !== planId) return plan;
+        const nextTasks = tasks
+          ? (plan.tasks ?? []).map((item) => {
+              const previous = tasks.find((task) => task.id === item.id);
+              return previous ? { ...item, done: previous.done } : item;
+            })
+          : played
+            ? (plan.tasks ?? []).map((item) => ({ ...item, done: true }))
+            : plan.tasks;
+        return { ...plan, played, tasks: nextTasks };
+      }),
+    };
+  });
 }
 function onScroll(event: {
   detail: {
@@ -265,65 +353,281 @@ function openCreate() {
 function saved(message: string) {
   const creating = !sheet.value?.plan;
   sheet.value = null;
-  refresh();
+  showFromCache();
   uni.showToast({ title: creating && filter.value === 'played' ? '已加入排期，切换到全部或未游玩查看' : message, icon: 'none' });
 }
 function openGame(row: Row) {
   detailDay = row.plan.at;
   uni.navigateTo({ url: `/pages/game/detail?id=${row.game.id}` });
 }
-function toggle(row: Row) {
-  const result = togglePlayPlan(row.game.id, row.plan.id);
-  if (!isStoredGame(result)) {
-    uni.showToast({ title: '保存失败', icon: 'none' });
+function rememberUndo(next: NonNullable<typeof undo.value>) {
+  clearUndo();
+  undo.value = next;
+  undoTimer = setTimeout(clearUndo, 5000);
+}
+function planVersion(row: Row) {
+  return library.value.find((game) => game.id === row.game.id)?.plans?.find((plan) => plan.id === row.plan.id)?.version ?? row.plan.version;
+}
+function enqueue(planId: string, work: () => Promise<void>) {
+  const previous = lanes.get(planId) ?? Promise.resolve();
+  const next = previous.then(work, work);
+  lanes.set(planId, next.then(() => undefined, () => undefined));
+  return next;
+}
+function failSave(result: string) {
+  const title = result === 'conflict'
+    ? '安排刚被改过，已重新载入'
+    : result === 'too_many'
+      ? '一次最多10项目标'
+      : result === 'invalid'
+        ? '目标不能为空，请删除这项目标'
+        : result === 'duplicate'
+          ? '这一天已经排过这款'
+          : '保存失败';
+  uni.showToast({ title, icon: 'none' });
+  if (result === 'conflict')
+    refresh();
+}
+function leavesView(from: number, to: number) {
+  if (view.value === 'week')
+    return to !== selectedDay.value;
+  return (from < today.value) !== (to < today.value);
+}
+function dropComposer(planId: string) {
+  if (!composers.value[planId])
+    return;
+  const next = { ...composers.value };
+  delete next[planId];
+  composers.value = next;
+}
+function dropEditor(planId: string) {
+  if (!editors.value[planId])
+    return;
+  const next = { ...editors.value };
+  delete next[planId];
+  editors.value = next;
+}
+async function settleDraft(row: Row) {
+  const draft = composers.value[row.plan.id];
+  if (!draft)
+    return true;
+  if (!draft.text.trim()) {
+    dropComposer(row.plan.id);
+    return true;
+  }
+  const keep = await new Promise<boolean>((resolve) => {
+    uni.showModal({
+      title: '还有未添加的目标',
+      confirmText: '添加',
+      cancelText: '放弃',
+      success: (result) => resolve(!!result.confirm),
+      fail: () => resolve(false),
+    });
+  });
+  if (!keep) {
+    dropComposer(row.plan.id);
+    return true;
+  }
+  return submitCompose(row);
+}
+function beginCompose(row: Row) {
+  if ((row.plan.tasks?.length ?? 0) >= 10 || composers.value[row.plan.id])
+    return;
+  composers.value = {
+    ...composers.value,
+    [row.plan.id]: { text: '', key: `k-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, saving: false },
+  };
+  scrollTarget.value = `composer-${row.plan.id}`;
+}
+function setComposerText(row: Row, value: string) {
+  const current = composers.value[row.plan.id];
+  if (current)
+    composers.value = { ...composers.value, [row.plan.id]: { ...current, text: value } };
+}
+function cancelCompose(row: Row) {
+  dropComposer(row.plan.id);
+}
+async function submitCompose(row: Row) {
+  const current = composers.value[row.plan.id];
+  const text = current?.text.trim() ?? '';
+  if (!current || !text || current.saving)
+    return false;
+  composers.value = { ...composers.value, [row.plan.id]: { ...current, saving: true } };
+  let saved = false;
+  await enqueue(row.plan.id, async () => {
+    const result = await addPlanTask(row.game.id, row.plan.id, text, planVersion(row), current.key);
+    if (isStoredGame(result)) {
+      dropComposer(row.plan.id);
+      showFromCache();
+      saved = true;
+      return;
+    }
+    composers.value = { ...composers.value, [row.plan.id]: { ...current, saving: false } };
+    failSave(String(result));
+  });
+  return saved;
+}
+function beginEdit(row: Row, task: PlanTask) {
+  editors.value = { ...editors.value, [row.plan.id]: { taskId: task.id, text: task.text, saving: false } };
+}
+function setEditorText(row: Row, value: string) {
+  const current = editors.value[row.plan.id];
+  if (current)
+    editors.value = { ...editors.value, [row.plan.id]: { ...current, text: value } };
+}
+function cancelEdit(row: Row) {
+  dropEditor(row.plan.id);
+}
+function saveEdit(row: Row) {
+  const editor = editors.value[row.plan.id];
+  if (!editor || editor.saving)
+    return;
+  if (!editor.text.trim()) {
+    uni.showToast({ title: '目标不能为空，请删除这项目标', icon: 'none' });
     return;
   }
-  refresh();
+  editors.value = { ...editors.value, [row.plan.id]: { ...editor, saving: true } };
+  return enqueue(row.plan.id, async () => {
+    const result = await updatePlanTaskText(row.game.id, row.plan.id, editor.taskId, editor.text.trim(), planVersion(row));
+    if (isStoredGame(result)) {
+      dropEditor(row.plan.id);
+      showFromCache();
+      return;
+    }
+    editors.value = { ...editors.value, [row.plan.id]: { ...editor, saving: false } };
+    failSave(String(result));
+  });
 }
-function more(row: Row) {
-  const canMoveToday = row.plan.at < today.value && !row.plan.played;
-  const actions = canMoveToday ? ['改期', '移到今天', '删除'] : ['改期', '删除'];
-  uni.showActionSheet({ itemList: actions, success: ({ tapIndex }) => {
-      const action = actions[tapIndex];
-      if (action === '改期')
-        sheet.value = { at: row.plan.at, gameId: row.game.id, plan: { ...row.plan } };
-      if (action === '移到今天') {
-        const result = reschedulePlayPlan(row.game.id, row.plan.id, today.value);
-        if (!isStoredGame(result))
-          uni.showToast({ title: result === 'duplicate' ? '这一天已经排过这款' : '保存失败', icon: 'none' });
-        refresh();
-      }
-      if (action === '删除')
-        remove(row);
-    } });
+function deleteTask(row: Row, task: PlanTask) {
+  return enqueue(row.plan.id, async () => {
+    const result = await removePlanTask(row.game.id, row.plan.id, task.id, planVersion(row));
+    if (isStoredGame(result)) {
+      if (editors.value[row.plan.id]?.taskId === task.id)
+        dropEditor(row.plan.id);
+      showFromCache();
+      return;
+    }
+    failSave(String(result));
+  });
+}
+function taskMenu(row: Row, task: PlanTask) {
+  uni.showActionSheet({
+    title: '目标操作',
+    itemList: ['修改文字', '删除目标'],
+    success: ({ tapIndex }) => {
+      if (tapIndex === 0)
+        beginEdit(row, task);
+      if (tapIndex === 1)
+        deleteTask(row, task);
+    },
+  });
+}
+async function changeDate(row: Row, value: string) {
+  const at = parseDateInput(value);
+  if (!Number.isFinite(at) || at === row.plan.at || dateBusy.value === row.plan.id)
+    return;
+  if (!(await settleDraft(row)))
+    return;
+  const from = row.plan.at;
+  dateBusy.value = row.plan.id;
+  await enqueue(row.plan.id, async () => {
+    const result = await reschedulePlayPlan(row.game.id, row.plan.id, at, planVersion(row));
+    dateBusy.value = '';
+    if (!isStoredGame(result)) {
+      failSave(String(result));
+      return;
+    }
+    showFromCache();
+    if (leavesView(from, at)) {
+      const date = new Date(at);
+      uni.showToast({ title: `已移至${date.getMonth() + 1}月${date.getDate()}日`, icon: 'none' });
+    }
+  });
+}
+function toggleTask(row: Row, task: PlanTask) {
+  const key = `${row.plan.id}:${task.id}`;
+  if (taskBusy.value === key)
+    return;
+  const nextDone = !task.done;
+  taskBusy.value = key;
+  writeTask(row.game.id, row.plan.id, task.id, nextDone);
+  return enqueue(row.plan.id, async () => {
+    const result = await setPlanTask(row.game.id, row.plan.id, task.id, nextDone, planVersion(row));
+    taskBusy.value = '';
+    if (isStoredGame(result)) {
+      showFromCache();
+      return;
+    }
+    writeTask(row.game.id, row.plan.id, task.id, task.done);
+    failSave(String(result));
+  });
+}
+function playedNotice(played: boolean) {
+  if (filter.value === 'open' && played) return '已移至已游玩';
+  if (filter.value === 'played' && !played) return '已移至未游玩';
+  return '';
+}
+function markPlayed(row: Row, played: boolean) {
+  if (playBusy.value === row.plan.id || played === row.plan.played)
+    return;
+  const previous = row.plan.played;
+  const previousTasks = (row.plan.tasks ?? []).map((task) => ({ id: task.id, done: task.done }));
+  playBusy.value = row.plan.id;
+  writePlayed(row.game.id, row.plan.id, played);
+  return enqueue(row.plan.id, async () => {
+    const result = await setPlanPlayed(row.game.id, row.plan.id, played, planVersion(row));
+    playBusy.value = '';
+    if (!isStoredGame(result)) {
+      writePlayed(row.game.id, row.plan.id, previous, previousTasks);
+      failSave(String(result));
+      return;
+    }
+    const notice = playedNotice(played);
+    if (notice)
+      rememberUndo({ text: notice, kind: 'played', gameId: row.game.id, planId: row.plan.id, played: previous });
+    showFromCache();
+  });
 }
 function clearUndo() {
   if (undoTimer)
     clearTimeout(undoTimer);
   undoTimer = undefined;
-  deleted.value = null;
+  undo.value = null;
 }
-function remove(row: Row) {
-  if (!removePlayPlan(row.game.id, row.plan.id)) {
+async function remove(row: Row) {
+  if (removing.value === row.plan.id)
+    return;
+  if (!(await settleDraft(row)))
+    return;
+  removing.value = row.plan.id;
+  const removed = await removePlayPlan(row.game.id, row.plan.id);
+  removing.value = '';
+  if (!removed) {
     uni.showToast({ title: '删除失败', icon: 'none' });
     return;
   }
-  clearUndo();
-  deleted.value = { gameId: row.game.id, plan: { ...row.plan } };
-  undoTimer = setTimeout(clearUndo, 5000);
-  refresh();
+  dropComposer(row.plan.id);
+  dropEditor(row.plan.id);
+  rememberUndo({ text: '已删除安排', kind: 'delete', gameId: row.game.id, plan: { ...row.plan, tasks: [...(row.plan.tasks ?? [])] } });
+  showFromCache();
 }
-function undoDelete() {
-  if (!deleted.value)
+async function undoLast() {
+  const current = undo.value;
+  if (!current)
     return;
-  reloadFromStorage();
-  const result = restorePlayPlan(deleted.value.gameId, deleted.value.plan);
+  await reloadFromStorage();
+  const result = current.kind === 'delete' && current.plan
+    ? await restorePlayPlan(current.gameId, current.plan)
+    : await setPlanPlayed(current.gameId, current.planId || '', current.played === true);
   if (isStoredGame(result)) {
     clearUndo();
-    refresh();
+    showFromCache();
     return;
   }
-  uni.showToast({ title: result === 'duplicate' ? '这一天已有安排，无法撤销' : result === 'failed' ? '保存失败' : '游戏已不存在，无法撤销', icon: 'none' });
+  const title = current.kind === 'delete'
+    ? result === 'duplicate' ? '这一天已有安排，无法撤销' : result === 'failed' ? '保存失败' : '游戏已不存在，无法撤销'
+    : '撤销失败';
+  uni.showToast({ title, icon: 'none' });
 }
 onLoad((query) => {
   refresh();
@@ -344,9 +648,10 @@ onShow(async () => {
     detailDay = null;
   }
 });
-onHide(() => { hidden = true; sheet.value = null; clearUndo(); });
+onHide(() => { hidden = true; sheet.value = null; composers.value = {}; editors.value = {}; clearUndo(); });
+const planSheet = ref<{ back: () => void } | null>(null);
 onBackPress(() => { if (!sheet.value)
-  return false; sheet.value = null; return true; });
+  return false; planSheet.value?.back(); return true; });
 onUnmounted(clearUndo);
 </script>
 
@@ -470,73 +775,6 @@ button::after {
 
 .list-content {
   padding: 0 28rpx calc(180rpx + env(safe-area-inset-bottom));
-}
-
-.section-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12rpx;
-  font-size: 30rpx;
-  font-weight: 700;
-  padding: 24rpx 0 16rpx;
-}
-
-.muted {
-  display: block;
-  color: var(--muted);
-  font-size: 24rpx;
-  font-weight: 400;
-  margin-top: 6rpx;
-}
-
-.card {
-  display: flex;
-  align-items: center;
-  gap: 18rpx;
-  padding: 18rpx;
-  margin-bottom: 14rpx;
-  background: var(--card);
-  border-radius: 22rpx;
-}
-
-.cover {
-  width: 100rpx;
-  height: 124rpx;
-  flex-shrink: 0;
-  border-radius: 12rpx;
-}
-
-.card-copy {
-  flex: 1;
-  min-width: 0;
-}
-
-.card-title {
-  display: block;
-  font-size: 28rpx;
-  font-weight: 600;
-  line-height: 1.4;
-}
-
-.actions {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 12rpx;
-  margin-top: 10rpx;
-}
-
-.play {
-  border: 1px solid var(--accent);
-  padding: 4rpx 16rpx;
-  font-size: 24rpx;
-}
-
-.more {
-  font-size: 30rpx;
-  padding: 0 12rpx;
-  color: var(--text);
 }
 
 .empty {

@@ -1,0 +1,231 @@
+<template>
+  <view class="page" :style="pageTheme">
+    <view class="search-row">
+      <input
+        class="search"
+        type="text"
+        v-model="keyword"
+        placeholder="搜索游戏名称"
+        placeholder-class="placeholder"
+        confirm-type="search"
+        @input="queueSearch"
+        @confirm="searchNow"
+      />
+      <text v-if="keyword" class="clear" @click="clearKeyword">清空</text>
+    </view>
+    <SlidePick :options="platformOptions" :value="platform" v-bind="pickColors" @pick="setPlatform" />
+    <view v-if="loading && !items.length" class="hint">正在加载</view>
+    <view v-else-if="failed && !items.length" class="hint">
+      <text>资料库暂时没有连上</text>
+      <button class="retry" @click="searchNow">重试</button>
+    </view>
+    <view v-else-if="ready && !items.length" class="hint">没有找到这款游戏</view>
+    <view v-else class="grid">
+      <view v-for="item in items" :key="item.editionId" class="card">
+        <view class="cover-wrap" @click="openEdition(item)">
+          <image v-if="item.coverImage && !broken[item.editionId]" class="cover" :src="item.coverImage" mode="aspectFit" @error="broken[item.editionId] = true" />
+          <view v-else class="cover fallback" :style="{ background: item.coverColor }">
+            <text>{{ item.title.slice(0, 1) }}</text>
+          </view>
+        </view>
+        <text class="name" @click="openEdition(item)">{{ item.title }}</text>
+        <view class="foot">
+          <text class="platform">{{ labels[item.platform] }}</text>
+          <button class="join" :disabled="item.owned || joining === item.editionId" @click.stop="join(item)">
+            {{ item.owned ? '已加入' : joining === item.editionId ? '加入中' : '＋ 加入' }}
+          </button>
+        </view>
+      </view>
+    </view>
+    <button v-if="nextCursor" class="more" :disabled="loading" @click="loadMore">{{ moreFailed ? '加载失败，重试' : '加载更多' }}</button>
+    <text v-else-if="ready && items.length" class="end">已经到底了</text>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, reactive, ref } from 'vue'
+import { onLoad, onShow } from '@dcloudio/uni-app'
+import SlidePick from '../../components/SlidePick.vue'
+import { joinEdition, searchCatalog } from '../../services/catalog'
+import { applyLibraryNav, libraryPlatform } from '../../services/library-theme'
+import { appearanceTheme } from '../../services/appearance'
+import type { CatalogEdition, Platform } from '../../types/catalog'
+import { PLATFORM_LABELS, PLATFORMS } from '../../types/catalog'
+
+const labels = PLATFORM_LABELS
+const platformOptions = PLATFORMS.map((item) => ({ value: item, label: labels[item] }))
+const platform = ref<Platform>('switch')
+const keyword = ref('')
+const items = ref<CatalogEdition[]>([])
+const nextCursor = ref<string | null>(null)
+const loading = ref(false)
+const failed = ref(false)
+const moreFailed = ref(false)
+const ready = ref(false)
+const joining = ref('')
+const broken = reactive<Record<string, boolean>>({})
+const scrollTop = ref(0)
+let requestId = 0
+let debounce: ReturnType<typeof setTimeout> | undefined
+let shown = false
+
+const theme = appearanceTheme
+const pageTheme = computed(() => ({
+  background: theme.value.pageBg,
+  color: theme.value.text,
+}))
+const pickColors = computed(() => ({
+  track: theme.value.tabBg,
+  thumb: theme.value.tabActiveBg,
+  active: theme.value.tabActiveText,
+  muted: theme.value.muted,
+  accent: theme.value.accent,
+}))
+
+onLoad((query) => {
+  const value = String(query?.platform || libraryPlatform.value)
+  platform.value = PLATFORMS.includes(value as Platform) ? value as Platform : libraryPlatform.value
+  applyLibraryNav('添加游戏')
+})
+
+onShow(() => {
+  applyLibraryNav('添加游戏')
+  if (!shown) {
+    shown = true
+    searchNow()
+    return
+  }
+  refreshOwned()
+})
+
+function queueSearch() {
+  if (debounce) clearTimeout(debounce)
+  debounce = setTimeout(searchNow, 300)
+}
+
+function clearKeyword() {
+  keyword.value = ''
+  searchNow()
+}
+
+function setPlatform(value: string) {
+  if (!PLATFORMS.includes(value as Platform) || value === platform.value) return
+  platform.value = value as Platform
+  uni.pageScrollTo({ scrollTop: 0, duration: 0 })
+  searchNow()
+}
+
+async function searchNow() {
+  const id = ++requestId
+  loading.value = true
+  failed.value = false
+  moreFailed.value = false
+  try {
+    const page = await searchCatalog(platform.value, keyword.value)
+    if (id !== requestId) return
+    items.value = page.items
+    nextCursor.value = page.nextCursor
+    ready.value = true
+  } catch {
+    if (id !== requestId) return
+    failed.value = true
+    items.value = []
+    nextCursor.value = null
+  } finally {
+    if (id === requestId) loading.value = false
+  }
+}
+
+async function loadMore() {
+  if (!nextCursor.value || loading.value) return
+  const id = requestId
+  const cursor = nextCursor.value
+  loading.value = true
+  moreFailed.value = false
+  try {
+    const page = await searchCatalog(platform.value, keyword.value, cursor)
+    if (id !== requestId) return
+    items.value = [...items.value, ...page.items]
+    nextCursor.value = page.nextCursor
+  } catch {
+    if (id === requestId) moreFailed.value = true
+  } finally {
+    if (id === requestId) loading.value = false
+  }
+}
+
+async function refreshOwned() {
+  const id = ++requestId
+  const wanted = Math.max(items.value.length, 20)
+  const collected: CatalogEdition[] = []
+  let cursor: string | undefined
+  try {
+    while (collected.length < wanted) {
+      const page = await searchCatalog(platform.value, keyword.value, cursor)
+      if (id !== requestId) return
+      collected.push(...page.items)
+      if (!page.nextCursor) {
+        nextCursor.value = null
+        break
+      }
+      cursor = page.nextCursor
+      nextCursor.value = page.nextCursor
+    }
+    items.value = collected
+    ready.value = true
+    failed.value = false
+  } catch {
+    uni.showToast({ title: '刷新失败', icon: 'none' })
+  }
+}
+
+async function join(item: CatalogEdition) {
+  if (item.owned || joining.value) return
+  joining.value = item.editionId
+  try {
+    const result = await joinEdition(item.editionId)
+    const current = items.value.find((row) => row.editionId === item.editionId)
+    if (current) {
+      current.owned = true
+      current.userGameId = result.game.id
+    }
+    if (result.status === 'restored') uni.showToast({ title: '已恢复，手账和排期还在', icon: 'none' })
+  } catch {
+    uni.showToast({ title: '加入失败', icon: 'none' })
+  } finally {
+    joining.value = ''
+  }
+}
+
+function openEdition(item: CatalogEdition) {
+  uni.navigateTo({ url: `/pages/catalog/detail?editionId=${item.editionId}&platform=${item.platform}` })
+}
+</script>
+
+<style scoped>
+.page { min-height: 100vh; padding: 24rpx 24rpx 48rpx; box-sizing: border-box; }
+.search-row { display: flex; align-items: center; gap: 16rpx; margin-bottom: 20rpx; }
+.search { flex: 1; height: 72rpx; padding: 0 20rpx; border-radius: 12rpx; background: var(--field, rgba(255,255,255,.08)); color: inherit; }
+.clear, .platform, .end, .hint { color: inherit; opacity: .72; font-size: 24rpx; }
+.grid { display: flex; flex-wrap: wrap; gap: 16rpx; margin-top: 20rpx; }
+.card { width: calc(50% - 8rpx); display: flex; flex-direction: column; }
+.cover-wrap {
+  position: relative;
+  width: 100%;
+  height: 0;
+  padding-top: 150%;
+  border-radius: 12rpx;
+  overflow: hidden;
+  background: rgba(0,0,0,.12);
+}
+.cover, .fallback { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.fallback { display: flex; align-items: center; justify-content: center; font-size: 40rpx; }
+.name {
+  height: 72rpx; margin-top: 10rpx; font-size: 26rpx; line-height: 36rpx; font-weight: 650;
+  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+.foot { display: flex; align-items: center; justify-content: space-between; gap: 8rpx; margin-top: 8rpx; }
+.join { margin: 0; padding: 0 12rpx; height: 52rpx; line-height: 52rpx; font-size: 22rpx; }
+.more, .retry { margin-top: 24rpx; }
+.end, .hint { display: block; text-align: center; margin-top: 28rpx; }
+</style>

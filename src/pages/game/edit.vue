@@ -1,79 +1,13 @@
 <template>
   <view v-if="ready" class="page" :style="pageTheme">
-    <view class="cover-wrap" @click="pickCover">
-      <image
-        v-if="coverImage"
-        class="cover-image"
-        :src="coverImage"
-        mode="aspectFill"
-      />
-      <view
-        v-else
-        class="cover-color"
-        :style="{ backgroundColor: coverColor }"
-      >
-        <text class="cover-title-fallback">{{ title || '新游戏' }}</text>
-      </view>
-      <view class="cover-mask">
-        <text class="cover-hint">点击更换封面</text>
+    <view class="cover-wrap">
+      <image v-if="coverImage" class="cover-image" :src="coverImage" mode="aspectFill" />
+      <view v-else class="cover-color" :style="{ backgroundColor: coverColor }">
+        <text class="cover-title-fallback">{{ title }}</text>
       </view>
     </view>
-
-    <view v-if="isCreate" class="field">
-      <text class="label">从 {{ labels[platform] }} 资料库选择</text>
-      <scroll-view class="catalog-scroll" scroll-x enable-flex>
-        <view
-          v-for="item in catalog"
-          :key="item.id"
-          class="catalog-item"
-          :class="{ on: selectedCatalogId === item.id }"
-          @click="applyCatalog(item)"
-        >
-          <image
-            v-if="item.coverImage"
-            class="catalog-cover"
-            :src="item.coverImage"
-            mode="aspectFill"
-          />
-          <view
-            v-else
-            class="catalog-cover catalog-fallback"
-            :style="{ background: item.coverColor }"
-          >
-            <text class="catalog-fallback-text">{{ labels[item.platform] }}</text>
-          </view>
-          <text class="catalog-name">{{ item.title }}</text>
-        </view>
-      </scroll-view>
-      <text class="catalog-hint">只显示当前平台。选中后填入名称与介绍，仍可改标题和封面</text>
-    </view>
-
-    <view class="field">
-      <text class="label">标题</text>
-      <view class="input-box">
-        <input
-          class="input"
-          type="text"
-          v-model="title"
-          maxlength="40"
-          placeholder="游戏名称"
-          placeholder-class="placeholder"
-          confirm-type="done"
-        />
-      </view>
-    </view>
-
-    <view class="field">
-      <text class="label">介绍</text>
-      <textarea
-        class="textarea"
-        v-model="summary"
-        maxlength="200"
-        auto-height
-        placeholder="写一段游戏介绍"
-        placeholder-class="placeholder"
-      />
-    </view>
+    <text class="catalog-name">{{ title }}</text>
+    <text class="catalog-hint">{{ summary }}</text>
 
     <view class="field">
       <text class="label">状态</text>
@@ -120,24 +54,7 @@
       </view>
     </view>
 
-    <view class="field">
-      <text class="label">平台</text>
-      <view class="platform-tabs">
-        <view
-          v-for="item in platforms"
-          :key="item"
-          class="tab"
-          :class="{ active: platform === item }"
-          @click="platform = item"
-        >
-          <text class="tab-text">{{ labels[item] }}</text>
-        </view>
-      </view>
-    </view>
-
-    <button class="save-btn" :loading="saving" @click="save">
-      {{ isCreate ? '添加到游戏库' : '保存' }}
-    </button>
+    <button v-if="!isCreate" class="save-btn" :loading="saving" @click="save">保存</button>
   </view>
   <view v-else class="page empty">
     <text class="empty-text">游戏不存在</text>
@@ -148,16 +65,14 @@
 import { computed, ref, watch } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import {
-  addGame,
   getGame,
-  listCatalogByPlatform,
-  PLATFORM_LABELS,
-  PLATFORMS,
   reloadFromStorage,
   setOnShelf,
   updateGame,
+  PLATFORM_LABELS,
+  PLATFORMS,
 } from '../../services/catalog'
-import { getStoreTheme } from '../../theme/store'
+import { appearanceTheme } from '../../services/appearance'
 import { libraryPlatform, applyLibraryNav } from '../../services/library-theme'
 import ChoiceMenu from '../../components/ChoiceMenu.vue'
 import { SHELF_MENU, STATUS_MENU } from '../../components/choice-menus'
@@ -181,7 +96,7 @@ const coverImage = ref<string | undefined>()
 const tags = ref<string[]>([])
 const status = ref<PlayStatus>('backlog')
 const onShelf = ref(false)
-const theme = computed(() => getStoreTheme(libraryPlatform.value))
+const theme = appearanceTheme
 const pageTheme = computed(() => ({
   background: theme.value.pageBg,
   color: theme.value.text,
@@ -192,51 +107,22 @@ const pageTheme = computed(() => ({
   '--track': theme.value.tabBg,
 }))
 const note = ref('')
-const selectedCatalogId = ref('')
 
-const catalog = computed(() =>
-  isCreate.value ? listCatalogByPlatform(platform.value) : [],
-)
-
-watch(platform, () => {
-  if (!isCreate.value) return
-  if (
-    selectedCatalogId.value &&
-    catalog.value.some((item) => item.id === selectedCatalogId.value)
-  ) {
-    return
-  }
-  selectedCatalogId.value = ''
-  title.value = ''
-  summary.value = ''
-  coverColor.value = '#2a3350'
-  coverImage.value = undefined
-  tags.value = []
-})
-
-onLoad((query) => {
+onLoad(async (query) => {
   const id = String(query?.id ?? '').trim()
   const mode = String(query?.mode ?? '').trim()
   const qPlatform = query?.platform as Platform | undefined
   const creating = mode === 'create' || !id
 
   if (creating) {
-    isCreate.value = true
-    gameId.value = ''
-    title.value = ''
-    summary.value = ''
-    platform.value =
-      qPlatform && PLATFORMS.includes(qPlatform) ? qPlatform : 'switch'
-    coverColor.value = '#2a3350'
-    coverImage.value = undefined
-    ready.value = true
-    applyLibraryNav('添加游戏')
+    const next = qPlatform && PLATFORMS.includes(qPlatform) ? qPlatform : libraryPlatform.value
+    uni.redirectTo({ url: `/pages/catalog/index?platform=${next}` })
     return
   }
 
   isCreate.value = false
   gameId.value = id
-  reloadFromStorage()
+  await reloadFromStorage()
   const game = getGame(id)
   if (!game) {
     ready.value = false
@@ -254,52 +140,6 @@ onLoad((query) => {
   applyLibraryNav('编辑游戏')
 })
 
-function fileToDataUrl(path: string): Promise<string> {
-  // #ifdef H5
-  return fetch(path)
-    .then((res) => res.blob())
-    .then(
-      (blob) =>
-        new Promise<string>((resolve, reject) => {
-          const reader = new FileReader()
-          reader.onload = () => resolve(String(reader.result))
-          reader.onerror = () => reject(reader.error)
-          reader.readAsDataURL(blob)
-        }),
-    )
-  // #endif
-  // #ifndef H5
-  return Promise.resolve(path)
-  // #endif
-}
-
-function applyCatalog(item: Game) {
-  selectedCatalogId.value = item.id
-  title.value = item.title
-  summary.value = item.summary
-  platform.value = item.platform
-  coverColor.value = item.coverColor
-  coverImage.value = item.coverImage
-  tags.value = [...item.tags]
-}
-
-function pickCover() {
-  uni.chooseImage({
-    count: 1,
-    sizeType: ['compressed'],
-    sourceType: ['album', 'camera'],
-    success: async (res) => {
-      const path = res.tempFilePaths[0]
-      if (!path) return
-      try {
-        coverImage.value = await fileToDataUrl(path)
-      } catch {
-        coverImage.value = path
-      }
-    },
-  })
-}
-
 function toggleMenu(which: 'status' | 'shelf') {
   openMenu.value = openMenu.value === which ? null : which
 }
@@ -314,61 +154,20 @@ function pickShelf(value: string) {
   openMenu.value = null
 }
 
-function applyShelf(id: string) {
-  const updated = setOnShelf(id, onShelf.value)
-  if (onShelf.value && !updated) {
-    uni.showToast({ title: '这个平台的书架最多 8 本', icon: 'none' })
-  }
-}
-
-function save() {
-  if (!ready.value || saving.value) return
-  const nextTitle = String(title.value ?? '').trim()
-  if (!nextTitle) {
-    uni.showToast({ title: '请填写标题', icon: 'none' })
-    return
-  }
+async function save() {
+  if (!ready.value || saving.value || isCreate.value) return
   saving.value = true
-
-  if (isCreate.value) {
-    const created = addGame({
-      title: nextTitle,
-      summary: String(summary.value ?? ''),
-      platform: platform.value,
-      coverImage: coverImage.value,
-      coverColor: coverColor.value,
-      tags: tags.value,
-      status: status.value,
-      note: note.value,
-    })
-    applyShelf(created.id)
-    saving.value = false
-    uni.showToast({ title: '已添加', icon: 'success' })
-    setTimeout(() => {
-      uni.redirectTo({ url: `/pages/game/detail?id=${created.id}` })
-    }, 400)
-    return
-  }
-
-  const updated = updateGame(gameId.value, {
-    title: nextTitle,
-    summary: String(summary.value ?? ''),
-    platform: platform.value,
-    coverImage: coverImage.value ?? '',
-    status: status.value,
-    note: note.value,
-  })
+  const updated = await updateGame(gameId.value, { status: status.value, note: note.value })
   if (!updated) {
     uni.showToast({ title: '保存失败', icon: 'none' })
     saving.value = false
     return
   }
-  applyShelf(updated.id)
+  const shelved = await setOnShelf(updated.id, onShelf.value)
+  if (onShelf.value && !shelved) uni.showToast({ title: '这个平台的书架最多 8 本', icon: 'none' })
   saving.value = false
   uni.showToast({ title: '已保存', icon: 'success' })
-  setTimeout(() => {
-    uni.navigateBack()
-  }, 400)
+  setTimeout(() => uni.navigateBack(), 400)
 }
 </script>
 

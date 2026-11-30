@@ -2,6 +2,7 @@ import { mePlayer, seedGames } from '../data/catalog'
 import { catalogGames } from '../data/game-catalog'
 import type {
   AddGameInput,
+  CatalogEdition,
   Game,
   GamePatch,
   GamesByPlatform,
@@ -17,27 +18,18 @@ import {
 import {
   findMyGameIndex,
   getGames,
-  reloadFromStorage,
-  replaceGame,
-  saveGames,
+  replaceOwned,
   setGames,
+  setLibraryError,
 } from './game-store'
-import { isPlayStatus, normalizeGame, normalizeNote } from './normalize'
+import { api } from './api'
+import type { ApiFailure } from './api'
+import { isPlayStatus, normalizeNote } from './normalize'
 
-export { addJournalEntry, removeJournalEntry, updateJournalEntry } from './journal'
-export {
-  addPlayPlan,
-  addPlayPlans,
-  explainPlanRange,
-  newerPlanFirst,
-  removePlayPlan,
-  restorePlayPlan,
-  reschedulePlayPlan,
-  togglePlayPlan,
-} from './plans'
+export { explainPlanRange, newerPlanFirst } from './plans'
 export { dateInputText, parseDateInput } from './plan-range'
 export { localMidnight } from './normalize'
-export { reloadFromStorage, resetLibrary } from './game-store'
+export { libraryError } from './game-store'
 
 const COVER_COLORS = [
   '#2F6B4A',
@@ -49,6 +41,38 @@ const COVER_COLORS = [
   '#7C5CFF',
   '#2EC4B6',
 ]
+
+export async function reloadFromStorage() {
+  try {
+    const list = await api<Game[]>('GET', '/me/games')
+    setGames(list)
+    setLibraryError('')
+    return true
+  } catch (error) {
+    setLibraryError((error as ApiFailure).message || '游戏库暂时没有连上')
+    return false
+  }
+}
+
+export async function searchCatalog(platform?: Platform, q?: string, cursor?: string) {
+  const query = [
+    `platform=${platform || ''}`,
+    `q=${encodeURIComponent(q || '')}`,
+    `pageSize=20`,
+    cursor ? `cursor=${encodeURIComponent(cursor)}` : '',
+  ].filter(Boolean).join('&')
+  return api<{ items: CatalogEdition[]; nextCursor: string | null }>('GET', `/catalog/games?${query}`)
+}
+
+export async function getEdition(editionId: string) {
+  return api<CatalogEdition>('GET', `/catalog/editions/${editionId}`)
+}
+
+export async function joinEdition(editionId: string) {
+  const result = await api<{ status: string; game: Game }>('POST', '/me/games', { editionId })
+  replaceOwned(result.game)
+  return result
+}
 
 export function listMyGames(): Game[] {
   return getGames().filter((game) => game.playerId === CURRENT_PLAYER_ID)
@@ -121,26 +145,195 @@ export function listShelfGames(platform: Platform): Game[] {
     .sort((a, b) => b.shelfAt - a.shelfAt)
 }
 
-export function setOnShelf(id: string, on: boolean): Game | undefined {
-  let index = findMyGameIndex(id)
-  if (index < 0) {
-    reloadFromStorage()
-    index = findMyGameIndex(id)
-    if (index < 0) return undefined
+async function owned(path: string, method: string, body?: unknown) {
+  const game = await api<Game>(method, path, body)
+  replaceOwned(game)
+  return game
+}
+
+function failCode(error: unknown) {
+  return (error as ApiFailure).code || 'failed'
+}
+
+export async function setOnShelf(id: string, on: boolean): Promise<Game | undefined> {
+  const current = getGames().find((game) => game.id === id)
+  if (current?.onShelf === on) return current
+  try {
+    return await owned(`/me/games/${id}`, 'PATCH', { onShelf: on, version: current && 'version' in current ? (current as Game & { version?: number }).version : undefined })
+  } catch (error) {
+    if ((error as ApiFailure).code === 'shelf_full') return undefined
+    return undefined
   }
-  const current = getGames()[index]
-  if (on) {
-    if (current.onShelf) return current
-    const occupied = getGames().filter(
-      (game) =>
-        game.playerId === CURRENT_PLAYER_ID &&
-        game.platform === current.platform &&
-        game.onShelf,
-    ).length
-    if (occupied >= 8) return undefined
-    return replaceGame(index, { ...current, onShelf: true, shelfAt: Date.now() })
+}
+
+export async function updateGame(id: string, patch: GamePatch): Promise<Game | undefined> {
+  const current = getGames().find((game) => game.id === id)
+  try {
+    return await owned(`/me/games/${id}`, 'PATCH', {
+      status: patch.status && isPlayStatus(patch.status) ? patch.status : undefined,
+      note: patch.note !== undefined ? normalizeNote(patch.note) : undefined,
+      version: current && 'version' in current ? (current as Game & { version?: number }).version : undefined,
+    })
+  } catch {
+    return undefined
   }
-  return replaceGame(index, { ...current, onShelf: false, shelfAt: 0 })
+}
+
+export async function removeGame(id: string): Promise<boolean> {
+  try {
+    await api('DELETE', `/me/games/${id}`)
+    setGames(getGames().filter((game) => game.id !== id))
+    return true
+  } catch {
+    return false
+  }
+}
+
+export async function addPlayPlan(gameId: string, at: number, tasks: string[] = []) {
+  try {
+    return await owned(`/me/games/${gameId}/plans`, 'POST', { at, tasks })
+  } catch (error) {
+    const code = failCode(error)
+    if (code === 'duplicate' || code === 'invalid' || code === 'too_many') return code
+    return 'failed' as const
+  }
+}
+
+export async function addPlayPlans(gameId: string, startAt: number, endAt: number, tasks: string[] = []) {
+  try {
+    const result = await api<{ game: Game; added: number; skipped: number }>('POST', `/me/games/${gameId}/plans/batch`, { startAt, endAt, tasks })
+    replaceOwned(result.game)
+    return { status: 'saved' as const, added: result.added, skipped: result.skipped }
+  } catch (error) {
+    const code = failCode(error)
+    if (code === 'duplicate') return { status: 'duplicate' as const }
+    if (code === 'invalid') return { status: 'invalid' as const }
+    if (code === 'inverted') return { status: 'inverted' as const }
+    if (code === 'too_long') return { status: 'too-long' as const }
+    if (code === 'too_many') return { status: 'too-many' as const }
+    if (code === 'not_found') return { status: 'missing' as const }
+    return { status: 'failed' as const }
+  }
+}
+
+export async function setPlanPlayed(gameId: string, planId: string, played: boolean, version?: number) {
+  try {
+    return await owned(`/me/plans/${planId}`, 'PATCH', { played, version })
+  } catch (error) {
+    const code = failCode(error)
+    if (code === 'conflict') return 'conflict' as const
+    if (code === 'missing' || code === 'not_found') return 'missing' as const
+    return 'failed' as const
+  }
+}
+
+export async function setPlanTask(gameId: string, planId: string, taskId: string, done: boolean, version?: number) {
+  return patchPlanTask(planId, { done, version }, taskId)
+}
+
+export async function addPlanTask(gameId: string, planId: string, text: string, version: number | undefined, idempotencyKey: string) {
+  try {
+    return await owned(`/me/plans/${planId}/tasks`, 'POST', { text, version, idempotencyKey })
+  } catch (error) {
+    return taskFailure(error)
+  }
+}
+
+export async function updatePlanTaskText(gameId: string, planId: string, taskId: string, text: string, version?: number) {
+  return patchPlanTask(planId, { text, version }, taskId)
+}
+
+export async function removePlanTask(gameId: string, planId: string, taskId: string, version?: number) {
+  try {
+    return await owned(`/me/plans/${planId}/tasks/${taskId}`, 'DELETE', { version })
+  } catch (error) {
+    return taskFailure(error)
+  }
+}
+
+function taskFailure(error: unknown) {
+  const code = failCode(error)
+  if (code === 'conflict') return 'conflict' as const
+  if (code === 'too_many') return 'too_many' as const
+  if (code === 'invalid') return 'invalid' as const
+  if (code === 'missing' || code === 'not_found') return 'missing' as const
+  return 'failed' as const
+}
+
+async function patchPlanTask(planId: string, body: { done?: boolean; text?: string; version?: number }, taskId?: string) {
+  const path = taskId ? `/me/plans/${planId}/tasks/${taskId}` : `/me/plans/${planId}/tasks`
+  try {
+    return await owned(path, 'PATCH', body)
+  } catch (error) {
+    return taskFailure(error)
+  }
+}
+
+export async function updatePlayPlan(
+  gameId: string,
+  planId: string,
+  patch: { at?: number; tasks?: { id?: string; text: string; done?: boolean }[]; version?: number },
+) {
+  try {
+    return await owned(`/me/plans/${planId}`, 'PATCH', patch)
+  } catch (error) {
+    const code = failCode(error)
+    if (code === 'duplicate') return 'duplicate' as const
+    if (code === 'invalid' || code === 'too_many') return 'invalid' as const
+    if (code === 'conflict') return 'conflict' as const
+    if (code === 'missing' || code === 'not_found') return 'missing' as const
+    return 'failed' as const
+  }
+}
+
+export async function reschedulePlayPlan(gameId: string, planId: string, at: number, version?: number) {
+  const result = await updatePlayPlan(gameId, planId, { at, version })
+  if (result === 'missing') return undefined
+  return result
+}
+
+export async function removePlayPlan(gameId: string, planId: string) {
+  try {
+    await owned(`/me/plans/${planId}`, 'DELETE')
+    return true
+  } catch {
+    return false
+  }
+}
+
+export async function restorePlayPlan(gameId: string, plan: { id: string; at: number; played?: boolean; tasks?: { id?: string; text: string; done?: boolean }[] }) {
+  try {
+    return await owned(`/me/plans/${plan.id}/restore`, 'POST', { userGameId: gameId, at: plan.at, played: plan.played, tasks: plan.tasks ?? [] })
+  } catch (error) {
+    const code = failCode(error)
+    if (code === 'duplicate') return 'duplicate' as const
+    return 'failed' as const
+  }
+}
+
+export async function addJournalEntry(gameId: string, input: { at: number; text: string; image?: string }) {
+  try {
+    return await owned(`/me/games/${gameId}/journals`, 'POST', input)
+  } catch {
+    return undefined
+  }
+}
+
+export async function updateJournalEntry(gameId: string, entryId: string, patch: { at?: number; text?: string; image?: string }) {
+  try {
+    return await owned(`/me/journals/${entryId}`, 'PATCH', patch)
+  } catch {
+    return undefined
+  }
+}
+
+export async function removeJournalEntry(gameId: string, entryId: string) {
+  try {
+    await owned(`/me/journals/${entryId}`, 'DELETE')
+    return true
+  } catch {
+    return false
+  }
 }
 
 export function listGamesByPlatform(platform: Platform): Game[] {
@@ -194,104 +387,6 @@ export function searchMyGames(keyword: string): Game[] {
 
 export function searchGames(keyword: string): Game[] {
   return searchMyGames(keyword)
-}
-
-export function updateGame(id: string, patch: GamePatch): Game | undefined {
-  const index = getGames().findIndex(
-    (game) => game.id === id && game.playerId === CURRENT_PLAYER_ID,
-  )
-  if (index < 0) {
-    reloadFromStorage()
-    const retry = getGames().findIndex(
-      (game) => game.id === id && game.playerId === CURRENT_PLAYER_ID,
-    )
-    if (retry < 0) {
-      return undefined
-    }
-    return commitUpdate(retry, patch)
-  }
-  return commitUpdate(index, patch)
-}
-
-function commitUpdate(index: number, patch: GamePatch): Game {
-  const current = getGames()[index]
-  const nextTitle =
-    patch.title !== undefined
-      ? String(patch.title).trim() || current.title
-      : current.title
-  const nextPlatform = patch.platform || current.platform
-  let onShelf = current.onShelf
-  let shelfAt = current.shelfAt
-  if (nextPlatform !== current.platform && current.onShelf) {
-    const occupied = getGames().filter(
-      (game) =>
-        game.id !== current.id &&
-        game.playerId === CURRENT_PLAYER_ID &&
-        game.platform === nextPlatform &&
-        game.onShelf,
-    ).length
-    if (occupied >= 8) {
-      onShelf = false
-      shelfAt = 0
-    }
-  }
-  const next: Game = {
-    ...current,
-    ...patch,
-    title: nextTitle,
-    summary:
-      patch.summary !== undefined
-        ? String(patch.summary).trim()
-        : current.summary,
-    tags: patch.tags ? [...patch.tags] : [...current.tags],
-    coverImage:
-      patch.coverImage !== undefined ? patch.coverImage : current.coverImage,
-    status:
-      patch.status !== undefined && isPlayStatus(patch.status)
-        ? patch.status
-        : current.status,
-    note: patch.note !== undefined ? normalizeNote(patch.note) : current.note,
-    onShelf,
-    shelfAt,
-  }
-  return replaceGame(index, next)
-}
-
-export function addGame(input: AddGameInput): Game {
-  const games = getGames()
-  const color = COVER_COLORS[games.length % COVER_COLORS.length]
-  const game = normalizeGame({
-    id: `g-user-${Date.now()}`,
-    title: input.title.trim(),
-    summary: (input.summary ?? '').trim(),
-    tags: input.tags?.length ? [...input.tags] : ['自定义'],
-    platform: input.platform,
-    playerId: CURRENT_PLAYER_ID,
-    coverColor: input.coverColor || color,
-    coverImage: input.coverImage || '',
-    status: isPlayStatus(input.status) ? input.status : 'backlog',
-    note: normalizeNote(input.note),
-    journal: [],
-    plans: [],
-    onShelf: false,
-    shelfAt: 0,
-  })
-  setGames([...games, game])
-  saveGames()
-  return game
-}
-
-export function removeGame(id: string): boolean {
-  const games = getGames()
-  const next = games.filter(
-    (game) => !(game.id === id && game.playerId === CURRENT_PLAYER_ID),
-  )
-  if (next.length === games.length) {
-    return false
-  }
-  setGames(next)
-  saveGames()
-  return true
 }
 
 export { PLATFORMS, PLATFORM_LABELS, CURRENT_PLAYER_ID }

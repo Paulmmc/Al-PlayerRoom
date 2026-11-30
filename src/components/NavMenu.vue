@@ -10,7 +10,30 @@
           </view>
         </view>
         <text class="title" :style="{ color }">{{ title }}</text>
-        <view class="side" />
+        <view class="side right">
+          <view class="look" :style="{ color }" aria-label="外观" @click.stop="openLook">
+            <!-- #ifndef MP -->
+            <svg class="palette" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                fill="currentColor"
+                fill-rule="evenodd"
+                d="M12 3.1a8.9 8.9 0 1 0 4.9 16.3c.5-.3.8-.9.8-1.5 0-.9-.7-1.6-1.6-1.6h-1.5a1.35 1.35 0 0 1 0-2.7h.8A3.5 3.5 0 0 0 19.8 10 8.9 8.9 0 0 0 12 3.1zM9.1 16.2a1.45 1.45 0 1 0 0-2.9 1.45 1.45 0 0 0 0 2.9z"
+              />
+              <circle cx="8.3" cy="9.1" r="1.25" fill="#E60012" />
+              <circle cx="12.1" cy="7.2" r="1.25" fill="#0070E0" />
+              <circle cx="15.5" cy="9.5" r="1.25" fill="#66C0F4" />
+            </svg>
+            <!-- #endif -->
+            <!-- #ifdef MP -->
+            <view class="mp-palette">
+              <view class="dot dot-a" />
+              <view class="dot dot-b" />
+              <view class="dot dot-c" />
+              <view class="hole" />
+            </view>
+            <!-- #endif -->
+          </view>
+        </view>
       </view>
     </view>
     <view v-if="panel" class="mask" :class="{ on: open }" @click="close" />
@@ -21,13 +44,12 @@
       :style="{ top: statusBar + 48 + 'px', background: theme.cardBg }"
       @click.stop
     >
-      <view
-        v-for="(item, index) in items"
-        :key="item.key"
-        class="item"
-        :style="{ transitionDelay: open ? `${60 + index * 40}ms` : '0ms' }"
-        @click="go(item)"
-      >
+        <view
+          v-for="item in items"
+          :key="item.key"
+          class="item"
+          @click="go(item)"
+        >
         <text
           :style="{
             color: item.key === current ? theme.accent : theme.text,
@@ -36,13 +58,14 @@
         >{{ item.label }}</text>
       </view>
     </view>
+    <AppearanceSheet />
   </view>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
-import { getStoreTheme } from '../theme/store'
-import { libraryPlatform } from '../services/library-theme'
+import { appearanceTheme, appearanceOpen, closeAppearance, openAppearance } from '../services/appearance'
+import AppearanceSheet from './AppearanceSheet.vue'
 import { goRootPage } from '../services/root-transition'
 import type { RootPage } from '../services/root-transition'
 
@@ -51,7 +74,7 @@ const props = defineProps<{
   current: RootPage
 }>()
 
-const theme = computed(() => getStoreTheme(libraryPlatform.value))
+const theme = appearanceTheme
 const background = computed(() => theme.value.navBg)
 const color = computed(() => (theme.value.navText === 'white' ? '#ffffff' : '#000000'))
 
@@ -78,6 +101,7 @@ function toggle() {
 }
 
 function show() {
+  closeAppearance()
   if (closeTimer) {
     clearTimeout(closeTimer)
     closeTimer = null
@@ -95,6 +119,11 @@ function close() {
     if (!open.value) panel.value = false
     closeTimer = null
   }, 200)
+}
+
+function openLook() {
+  close()
+  openAppearance()
 }
 
 function go(item: (typeof items)[number]) {
@@ -143,23 +172,39 @@ function go(item: (typeof items)[number]) {
   width: 18px;
   height: 2px;
   border-radius: 1px;
-  transition: transform 0.22s ease, opacity 0.18s ease;
-  transform-origin: center;
 }
 
-.btn.open .line:nth-child(1) {
-  transform: translateY(6px) rotate(45deg);
+.look {
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  margin-right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
-
-.btn.open .line:nth-child(2) {
-  opacity: 0;
-  transform: scaleX(0.4);
+.palette { width: 22px; height: 22px; display: block; }
+.mp-palette {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  border: 2px solid currentColor;
+  border-radius: 50% 50% 46% 50%;
+  box-sizing: border-box;
 }
-
-.btn.open .line:nth-child(3) {
-  transform: translateY(-6px) rotate(-45deg);
+.dot { position: absolute; width: 4px; height: 4px; border-radius: 50%; }
+.dot-a { left: 4px; top: 6px; background: #E60012; }
+.dot-b { left: 9px; top: 3px; background: #0070E0; }
+.dot-c { left: 14px; top: 7px; background: #66C0F4; }
+.hole {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
 }
-
 .title {
   flex: 1;
   text-align: center;
@@ -177,13 +222,6 @@ function go(item: (typeof items)[number]) {
   top: 0;
   bottom: 0;
   z-index: 41;
-  background: rgba(0, 0, 0, 0.18);
-  opacity: 0;
-  transition: opacity 0.2s ease;
-}
-
-.mask.on {
-  opacity: 1;
 }
 
 .menu {
@@ -195,15 +233,12 @@ function go(item: (typeof items)[number]) {
   border-radius: 14px;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
   opacity: 0;
-  transform: translateY(-10px) scale(0.96);
-  transform-origin: top left;
-  transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.15s ease;
   pointer-events: none;
 }
 
 .menu.on {
   opacity: 1;
-  transform: none;
   pointer-events: auto;
 }
 
@@ -213,13 +248,5 @@ function go(item: (typeof items)[number]) {
   display: flex;
   align-items: center;
   font-size: 15px;
-  opacity: 0;
-  transform: translateX(-8px);
-  transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.menu.on .item {
-  opacity: 1;
-  transform: none;
 }
 </style>

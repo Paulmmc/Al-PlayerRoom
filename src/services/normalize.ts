@@ -1,6 +1,6 @@
 import { catalogGames } from '../data/game-catalog'
 import { seedGames } from '../data/catalog'
-import type { Game, JournalEntry, PlayPlan, PlayStatus } from '../types/catalog'
+import type { Game, JournalEntry, PlanTask, PlayPlan, PlayStatus } from '../types/catalog'
 import { CURRENT_PLAYER_ID, PLAY_STATUSES } from '../types/catalog'
 
 export function localMidnight(input: number | Date = Date.now()): number {
@@ -64,6 +64,31 @@ export function normalizeJournal(value: unknown): JournalEntry[] {
   return entries.slice(0, 30)
 }
 
+export const PLAN_TARGET_LIMIT = 80
+
+export function normalizeTarget(value: unknown): string {
+  if (typeof value !== 'string') return ''
+  const trimmed = value.trim()
+  if (!trimmed) return ''
+  return Array.from(trimmed).slice(0, PLAN_TARGET_LIMIT).join('')
+}
+
+function normalizeTasks(planId: string, item: Partial<PlayPlan>): PlanTask[] {
+  if (Array.isArray(item.tasks)) {
+    const tasks: PlanTask[] = []
+    for (const raw of item.tasks) {
+      if (!raw || typeof raw !== 'object' || !raw.id) continue
+      const text = normalizeTarget(raw.text)
+      if (!text) continue
+      tasks.push({ id: String(raw.id), text, done: raw.done === true })
+      if (tasks.length >= 10) break
+    }
+    return tasks
+  }
+  const target = normalizeTarget(item.target)
+  return target ? [{ id: `legacy-${planId}`, text: target, done: false }] : []
+}
+
 export function normalizePlans(value: unknown): PlayPlan[] {
   if (!Array.isArray(value)) return []
   const byDay = new Map<number, PlayPlan>()
@@ -73,10 +98,14 @@ export function normalizePlans(value: unknown): PlayPlan[] {
     if (!item.id) continue
     const at = typeof item.at === 'number' && Number.isFinite(item.at) ? localMidnight(item.at) : NaN
     if (!Number.isFinite(at)) continue
+    const id = String(item.id)
     byDay.set(at, {
-      id: String(item.id),
+      id,
       at,
       played: item.played === true,
+      version: typeof item.version === 'number' ? item.version : 1,
+      tasks: normalizeTasks(id, item),
+      target: '',
     })
   }
   return [...byDay.values()]

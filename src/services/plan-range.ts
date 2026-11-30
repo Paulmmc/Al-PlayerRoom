@@ -75,11 +75,16 @@ function planRank(id: string): { time: number; serial: number } {
   }
 }
 
-export function freshPlans(days: number[], taken: Set<number>, nextId: () => string): PlayPlan[] {
+export function freshPlans(
+  days: number[],
+  taken: Set<number>,
+  nextId: () => string,
+  target = '',
+): PlayPlan[] {
   const fresh: PlayPlan[] = []
   for (const day of days) {
     if (taken.has(day)) continue
-    fresh.push({ id: nextId(), at: day, played: false })
+    fresh.push({ id: nextId(), at: day, played: false, target })
   }
   return fresh
 }

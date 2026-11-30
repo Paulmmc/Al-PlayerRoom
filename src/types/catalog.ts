@@ -47,12 +47,38 @@ export interface JournalEntry {
   image: string
 }
 
+export interface CatalogEdition {
+  gameId: string
+  editionId: string
+  title: string
+  summary: string
+  tags: string[]
+  platform: Platform
+  coverImage: string
+  coverColor: string
+  status: 'active' | 'archived'
+  owned: boolean
+  userGameId: string | null
+}
+
+export interface PlanTask {
+  id: string
+  text: string
+  done: boolean
+}
+
 export interface PlayPlan {
   id: string
   /** Local midnight of the planned day */
   at: number
   /** false means not played yet */
   played: boolean
+  /** Increases when the plan, its tasks, or played changes */
+  version?: number
+  /** Tasks for that day, in display order. Empty means none. */
+  tasks?: PlanTask[]
+  /** Legacy single aim. Migrated into tasks and not shown. */
+  target?: string
 }
 
 export interface Game {

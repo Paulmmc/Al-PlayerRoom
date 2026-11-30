@@ -9,6 +9,10 @@
       <text class="name">{{ player.name }}</text>
       <text class="bio">{{ player.bio }}</text>
       <text class="count">游戏库 · {{ totalCount }} 款</text>
+      <view class="appearance-row" @click="openAppearance">
+        <text>外观</text>
+        <text>{{ appearanceTheme.name }}　›</text>
+      </view>
     </view>
 
     <view class="status-list">
@@ -45,13 +49,13 @@ import { PLAY_STATUSES } from '../../types/catalog'
 import MarkIcon from '../../components/MarkIcon.vue'
 import NavMenu from '../../components/NavMenu.vue'
 import { libraryPlatform } from '../../services/library-theme'
-import { getStoreTheme } from '../../theme/store'
+import { appearanceTheme, openAppearance } from '../../services/appearance'
 import { useRootPageMotion } from '../../composables/useRootPageMotion'
 import { goRootPage } from '../../services/root-transition'
 
 const { motionClass } = useRootPageMotion()
 const player = ref<Player | undefined>()
-const theme = computed(() => getStoreTheme(libraryPlatform.value))
+const theme = appearanceTheme
 const screenStyle = computed(() => ({
   background: theme.value.pageBg,
   minHeight: '100vh',
@@ -74,8 +78,8 @@ const totalCount = computed(
     counts.value.shelved,
 )
 
-function refresh(id: string) {
-  reloadFromStorage()
+async function refresh(id: string) {
+  await reloadFromStorage()
   const resolvedId = id || CURRENT_PLAYER_ID
   player.value = getPlayer(resolvedId) ?? getMe()
   counts.value = countMyGamesByStatus()
@@ -148,6 +152,15 @@ function openStatus(status: PlayStatus) {
 .count {
   color: var(--muted);
   font-size: 24rpx;
+}
+
+.appearance-row {
+  width: 100%;
+  margin-top: 20rpx;
+  padding: 22rpx 8rpx;
+  display: flex;
+  justify-content: space-between;
+  font-size: 28rpx;
 }
 
 .status-list {

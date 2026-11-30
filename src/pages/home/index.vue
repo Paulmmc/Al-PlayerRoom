@@ -1,10 +1,10 @@
 <template>
   <view class="screen">
-  <NavMenu :title="theme.name" current="home" />
+  <NavMenu title="游戏库" current="home" />
   <view class="page" :class="motionClass" :style="pageStyle">
     <view class="hero">
-      <text class="hero-title" :style="{ color: theme.text }">{{ theme.name }}</text>
-      <text class="hero-sub" :style="{ color: theme.muted }">{{ theme.tagline }}</text>
+      <text class="hero-title" :style="{ color: theme.text }">{{ profile.name }}</text>
+      <text class="hero-sub" :style="{ color: theme.muted }">{{ profile.tagline }}</text>
     </view>
 
     <view
@@ -232,7 +232,8 @@ import {
   removeGame,
 } from '../../services/catalog'
 import { consumeHomeStatus } from '../../services/home-intent'
-import { getStoreTheme } from '../../theme/store'
+import { appearanceTheme } from '../../services/appearance'
+import { getPlatformProfile } from '../../theme/store'
 import { libraryPlatform, setLibraryPlatform } from '../../services/library-theme'
 import { useRootPageMotion } from '../../composables/useRootPageMotion'
 import type { Game, Platform, PlayStatus } from '../../types/catalog'
@@ -261,7 +262,8 @@ const viewSegEl = ref()
 const grownSeg = ref<SegId | null>(null)
 const segFloat = ref<Partial<Record<SegId, number>>>({})
 
-const theme = computed(() => getStoreTheme(platform.value))
+const theme = appearanceTheme
+const profile = computed(() => getPlatformProfile(platform.value))
 
 const shelfPlatform = computed(() => platform.value)
 
@@ -273,20 +275,14 @@ const pageStyle = computed(() => ({
   background: theme.value.pageBg,
 }))
 
-const fabTextColor = computed(() =>
-  theme.value.id === 'steam' ? '#1b2838' : '#ffffff',
-)
+const fabTextColor = computed(() => theme.value.tabActiveText)
 
 const listEmptyText = computed(() => {
   if (platformTotal.value === 0) return '该平台暂无游戏'
   return `列表里没有${STATUS_LABELS[statusFilter.value as PlayStatus]}的游戏`
 })
 
-const segTheme = computed(() => {
-  if (platform.value === 'ps5') return { track: '#2c2c2e', thumb: '#3a3a3c' }
-  if (platform.value === 'steam') return { track: '#0e1621', thumb: '#2a475e' }
-  return { track: '#e5e5ea', thumb: '#ffffff' }
-})
+const segTheme = computed(() => ({ track: theme.value.tabBg, thumb: theme.value.tabActiveBg }))
 
 const statusItems: StatusItem[] = ['all', ...PLAY_STATUSES]
 
@@ -361,7 +357,7 @@ function thumbBox(id: SegId, colors: string[]) {
 const platformThumbStyle = computed(() =>
   thumbBox(
     'platform',
-    platforms.map((item) => getStoreTheme(item).tabActiveBg),
+    platforms.map(() => theme.value.tabActiveBg),
   ),
 )
 
@@ -376,9 +372,8 @@ const viewThumbStyle = computed(() => thumbBox('view', [segTheme.value.thumb, se
 
 function platformTextStyle(item: Platform) {
   const on = platforms[segHighlight('platform')] === item
-  const activeTheme = getStoreTheme(platforms[segHighlight('platform')])
   return {
-    color: on ? activeTheme.tabActiveText : theme.value.muted,
+    color: on ? theme.value.tabActiveText : theme.value.muted,
     fontWeight: on ? 600 : 400,
   }
 }
@@ -404,8 +399,8 @@ function segTextStyle(mode: 'icons' | 'list') {
   }
 }
 
-function refresh(animate = false) {
-  reloadFromStorage()
+async function refresh(animate = false) {
+  await reloadFromStorage()
   const all = listMyGamesByPlatform(platform.value)
   platformTotal.value = all.length
   shelfGames.value = listShelfGames(platform.value)
@@ -677,9 +672,9 @@ function confirmRemove(id: string) {
     title: '删除游戏',
     content: '确定从当前平台的游戏库中移除吗？资料库里的条目不会被删掉。',
     confirmColor: '#e60012',
-    success: (res) => {
+    success: async (res) => {
       if (!res.confirm) return
-      if (!removeGame(id)) {
+      if (!(await removeGame(id))) {
         uni.showToast({ title: '删除失败', icon: 'none' })
         return
       }
@@ -691,7 +686,7 @@ function confirmRemove(id: string) {
 
 function goAdd() {
   uni.navigateTo({
-    url: `/pages/game/edit?mode=create&platform=${platform.value}`,
+    url: `/pages/catalog/index?platform=${platform.value}`,
   })
 }
 </script>

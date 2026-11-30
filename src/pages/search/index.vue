@@ -68,7 +68,7 @@ import { getGame, reloadFromStorage, removeGame, searchMyGames, setOnShelf } fro
 import type { Game, PlayStatus } from '../../types/catalog'
 import { PLAY_STATUSES, STATUS_COLORS, STATUS_LABELS } from '../../types/catalog'
 import { applyLibraryNav, libraryPlatform } from '../../services/library-theme'
-import { getStoreTheme } from '../../theme/store'
+import { appearanceTheme } from '../../services/appearance'
 
 const keyword = ref('')
 const statusFilter = ref<'all' | PlayStatus>('all')
@@ -77,7 +77,7 @@ const matchedCount = ref(0)
 const playStatuses = PLAY_STATUSES
 const statusLabels = STATUS_LABELS
 const statusColors = STATUS_COLORS
-const theme = computed(() => getStoreTheme(libraryPlatform.value))
+const theme = appearanceTheme
 const pageStyle = computed(() => ({
   background: theme.value.pageBg,
   '--card': theme.value.cardBg,
@@ -98,8 +98,8 @@ const emptyText = computed(() => {
   return '没有找到相关游戏'
 })
 
-function refresh() {
-  reloadFromStorage()
+async function refresh() {
+  await reloadFromStorage()
   const matched = searchMyGames(keyword.value)
   matchedCount.value = matched.length
   results.value =
@@ -122,10 +122,10 @@ onShow(() => {
   refresh()
 })
 
-function toggleShelf(id: string) {
+async function toggleShelf(id: string) {
   const game = getGame(id)
   if (!game) return
-  const updated = setOnShelf(id, !game.onShelf)
+  const updated = await setOnShelf(id, !game.onShelf)
   if (!updated) {
     uni.showToast({ title: '这个平台的书架最多 8 本', icon: 'none' })
     return
@@ -140,11 +140,11 @@ function goGame(id: string) {
 function confirmRemove(id: string) {
   uni.showModal({
     title: '删除游戏',
-    content: '确定从游戏库中移除吗？资料库里的条目不会被删掉。',
+    content: '从我的游戏库移除后，公共资料还在。手账和排期会留着，以后再次加入会恢复。',
     confirmColor: '#e60012',
-    success: (res) => {
+    success: async (res) => {
       if (!res.confirm) return
-      if (!removeGame(id)) {
+      if (!(await removeGame(id))) {
         uni.showToast({ title: '删除失败', icon: 'none' })
         return
       }

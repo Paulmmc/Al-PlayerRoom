@@ -106,7 +106,7 @@
 import { computed } from 'vue'
 import type { Game, Platform } from '../types/catalog'
 import { gameCover } from '../services/catalog'
-import { getStoreTheme } from '../theme/store'
+import { appearanceTheme } from '../services/appearance'
 import MarkIcon from './MarkIcon.vue'
 
 const props = withDefaults(
@@ -126,7 +126,7 @@ const emit = defineEmits<{
 }>()
 
 const cover = computed(() => gameCover(props.game))
-const theme = computed(() => getStoreTheme(props.platform))
+const theme = appearanceTheme
 
 const animStyle = computed(() => ({
   animationDelay: `${Math.min(props.index, 8) * 50}ms`,
