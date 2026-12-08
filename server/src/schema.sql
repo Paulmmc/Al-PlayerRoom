@@ -92,3 +92,70 @@ WHERE tasks_ready = false AND btrim(target) <> ''
 ON CONFLICT (id) DO NOTHING;
 
 UPDATE play_plans SET tasks_ready = true WHERE tasks_ready = false;
+
+ALTER TABLE journal_entries ADD COLUMN IF NOT EXISTS entry_date date;
+ALTER TABLE journal_entries ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'note';
+ALTER TABLE journal_entries ADD COLUMN IF NOT EXISTS featured boolean NOT NULL DEFAULT false;
+ALTER TABLE journal_entries ADD COLUMN IF NOT EXISTS created_at timestamptz;
+ALTER TABLE journal_entries ADD COLUMN IF NOT EXISTS updated_at timestamptz;
+ALTER TABLE journal_entries ADD COLUMN IF NOT EXISTS legacy_image_lost boolean NOT NULL DEFAULT false;
+
+UPDATE journal_entries
+SET created_at = COALESCE(created_at, to_timestamp(at / 1000.0)),
+    updated_at = COALESCE(updated_at, to_timestamp(at / 1000.0))
+WHERE created_at IS NULL OR updated_at IS NULL;
+
+UPDATE journal_entries
+SET entry_date = (to_timestamp(at / 1000.0) AT TIME ZONE 'Asia/Shanghai')::date
+WHERE entry_date IS NULL;
+
+ALTER TABLE journal_entries ALTER COLUMN created_at SET DEFAULT now();
+ALTER TABLE journal_entries ALTER COLUMN updated_at SET DEFAULT now();
+ALTER TABLE journal_entries ALTER COLUMN created_at SET NOT NULL;
+ALTER TABLE journal_entries ALTER COLUMN updated_at SET NOT NULL;
+ALTER TABLE journal_entries ALTER COLUMN entry_date SET NOT NULL;
+
+DO $$ BEGIN
+  ALTER TABLE journal_entries
+    ADD CONSTRAINT journal_entries_kind
+    CHECK (kind IN ('note', 'progress', 'completion', 'screenshot'));
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+CREATE TABLE IF NOT EXISTS assets (
+  id text PRIMARY KEY,
+  owner_id text NOT NULL REFERENCES users(id),
+  storage_key text NOT NULL,
+  mime text NOT NULL,
+  bytes integer NOT NULL,
+  width integer,
+  height integer,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS journal_images (
+  id text PRIMARY KEY,
+  entry_id text NOT NULL REFERENCES journal_entries(id) ON DELETE CASCADE,
+  asset_id text NOT NULL REFERENCES assets(id),
+  position integer NOT NULL,
+  UNIQUE (entry_id, position)
+);
+
+CREATE INDEX IF NOT EXISTS journal_entries_list
+  ON journal_entries (entry_date DESC, created_at DESC, id DESC);
+
+CREATE INDEX IF NOT EXISTS journal_entries_game
+  ON journal_entries (user_game_id, entry_date DESC, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS journal_images_entry
+  ON journal_images (entry_id, position);
+
+CREATE TABLE IF NOT EXISTS journal_requests (
+  owner_id text NOT NULL,
+  operation text NOT NULL,
+  idempotency_key text NOT NULL,
+  payload_hash text NOT NULL,
+  result jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (owner_id, operation, idempotency_key)
+);

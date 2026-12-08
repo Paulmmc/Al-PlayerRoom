@@ -12,6 +12,7 @@
           </template>
           <picker v-else class="jump" mode="date" :value="dateInputText(today)" @change="jumpDate($event.detail.value)"><view>▦ 跳到日期</view></picker>
           <button class="today" @click="goToday">今天</button>
+          <button class="today" @click="openYear">全年</button>
         </view>
         <view v-if="view === 'week'" class="week">
           <view v-for="day in weekDays" :key="day" class="week-day" :class="{ selected: day === selectedDay }" @click="selectDay(day)">
@@ -115,6 +116,7 @@ import { isStoredGame } from '../../composables/usePlanRangeForm';
 import { useRootPageMotion } from '../../composables/useRootPageMotion';
 import { addPlanTask, dateInputText, listMyGames, localMidnight, newerPlanFirst, parseDateInput, reloadFromStorage, removePlanTask, removePlayPlan, reschedulePlayPlan, restorePlayPlan, setPlanPlayed, setPlanTask, updatePlanTaskText } from '../../services/catalog';
 import { appearanceTheme } from '../../services/appearance';
+import { consumeWeekDay } from '../../services/schedule-intent';
 import type { Game, PlanTask, PlayPlan } from '../../types/catalog';
 type Composer = { text: string; key: string; saving: boolean };
 type Editor = { taskId: string; text: string; saving: boolean };
@@ -332,6 +334,9 @@ async function jumpDate(text: string) {
       futureLimit.value = upcoming.value.length;
     await scrollTo(isPast ? 'history-end' : 'future-end');
   }
+}
+function openYear() {
+  uni.navigateTo({ url: '/pages/schedule/year' });
 }
 function goToday() {
   refresh();
@@ -635,7 +640,17 @@ onLoad((query) => {
     sheet.value = { at: today.value, gameId: String(query.gameId) };
 });
 onShow(async () => {
-  refresh();
+  const landing = consumeWeekDay();
+  await refresh();
+  if (landing != null) {
+    view.value = 'week';
+    selectedDay.value = landing;
+    hidden = false;
+    detailDay = null;
+    await nextTick();
+    await setScroll(0);
+    return;
+  }
   if (hidden) {
     hidden = false;
     await nextTick();

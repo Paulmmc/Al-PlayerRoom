@@ -37,14 +37,73 @@ export interface Player {
   accent: string
 }
 
+export type JournalKind = 'note' | 'progress' | 'completion' | 'screenshot'
+
+export interface JournalImageRef {
+  id: string
+  assetId: string
+  url: string
+  width: number | null
+  height: number | null
+}
+
+export interface JournalGameBrief {
+  userGameId: string
+  gameId: string
+  title: string
+  platform: Platform
+  coverImage: string
+  removed: boolean
+}
+
+export interface JournalRecord {
+  id: string
+  entryDate: string
+  at: number
+  text: string
+  kind: JournalKind
+  featured: boolean
+  version: number
+  createdAt: string
+  updatedAt: string
+  images: JournalImageRef[]
+  imageUnavailable: boolean
+  editable: boolean
+  game: JournalGameBrief
+}
+
+export interface JournalStats {
+  entries: number
+  games: number
+  featured: number
+  months: { month: string; count: number }[]
+  nextMonthCursor: string | null
+}
+
+export interface JournalReview {
+  month: string
+  entries: number
+  games: number
+  featured: number
+  covers: { userGameId: string; title: string; coverImage: string }[]
+  items: JournalRecord[]
+  usingRecent: boolean
+}
+
 export interface JournalEntry {
   id: string
-  /** Local midnight timestamp for the entry's day */
+  /** Shanghai midnight timestamp for the entry's day */
   at: number
-  /** Trimmed, at most 200 characters */
+  /** Trimmed, at most 1000 Unicode code points */
   text: string
-  /** Empty string means no image. Album images follow the cover rules */
+  /** First image URL, or empty */
   image: string
+  entryDate?: string
+  kind?: JournalKind
+  featured?: boolean
+  version?: number
+  images?: JournalImageRef[]
+  imageUnavailable?: boolean
 }
 
 export interface CatalogEdition {
@@ -100,7 +159,10 @@ export interface Game {
   plans?: PlayPlan[]
   /** Whether this game sits on its platform shelf */
   onShelf: boolean
-  /** Larger means closer to the front of the shelf. 0 when off the shelf */
+  /**
+   * 最近一次封盘的毫秒时间，按 Asia/Shanghai 取年份。越大越新。
+   * 开封时为 0。旧数据里可能仍是很小的排序数字，不能当成真实日期。
+   */
   shelfAt: number
 }
 

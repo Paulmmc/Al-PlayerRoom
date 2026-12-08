@@ -31,53 +31,31 @@
       </view>
     </view>
 
-    <view
-      ref="statusSegEl"
-      class="seg seg-wide status-seg"
-      :style="{ background: theme.tabBg }"
-      @pointerdown="onSegPointerDown('status', $event)"
-      @pointermove="onSegMove"
-      @pointerup="onSegUp"
-      @pointercancel="onSegUp"
-      @touchstart="onSegTouchStart('status', $event)"
-      @touchmove="onSegMove"
-      @touchend="onSegUp"
-      @touchcancel="onSegUp"
-    >
-      <view class="seg-thumb" :class="{ grown: grownSeg === 'status' }" :style="statusThumbStyle" />
-      <view class="seg-item" @click.stop="onItemClick('status', 0)">
-        <text class="seg-label" :style="statusTextStyle('all')">全部</text>
-      </view>
-      <view
-        v-for="(item, index) in playStatuses"
-        :key="item"
-        class="seg-item"
-        @click.stop="onItemClick('status', index + 1)"
-      >
-        <view class="status-pair">
-          <MarkIcon :name="item" :size="22" :color="statusMarkColor(item)" />
-          <text class="seg-label status-pair-label" :style="statusTextStyle(item)">{{ statusLabels[item] }}</text>
+    <view class="totals">
+      <view class="totals-row">
+        <view class="total">
+          <text class="total-num" :style="{ color: theme.text }">{{ summary.games }}</text>
+          <text class="total-name" :style="{ color: theme.muted }">游戏</text>
+        </view>
+        <view class="total">
+          <text class="total-num" :style="{ color: theme.text }">{{ summary.onShelf }}</text>
+          <text class="total-name" :style="{ color: theme.muted }">已归档</text>
+        </view>
+        <view class="total">
+          <text class="total-num" :style="{ color: theme.text }">{{ summary.waiting }}</text>
+          <text class="total-name" :style="{ color: theme.muted }">待玩</text>
         </view>
       </view>
-    </view>
-
-    <view class="block">
-      <view v-if="shelfGames.length" :key="listKey" class="list-anim">
-        <PackShelf
-          :games="shelfGames"
-          :platform="shelfPlatform"
-          :muted="theme.muted"
-          :text="theme.text"
-          :card-bg="theme.cardBg"
-          :border-color="shelfBorder"
-          :accent="theme.accent"
-          @open="goGame"
-          @remove="confirmRemove"
-        />
+      <view class="totals-row">
+        <view class="total">
+          <text class="total-num" :style="{ color: theme.text }">{{ summary.goals }}</text>
+          <text class="total-name" :style="{ color: theme.muted }">达成目标</text>
+        </view>
+        <view class="total">
+          <text class="total-num" :style="{ color: theme.text }">{{ summary.days }}</text>
+          <text class="total-name" :style="{ color: theme.muted }">游玩天数</text>
+        </view>
       </view>
-      <text v-else class="shelf-empty" :style="{ color: theme.muted }">
-        从下面的列表选择书架展示
-      </text>
     </view>
 
     <view class="block">
@@ -126,9 +104,6 @@
               </view>
               <view class="icon-marks" @click="goGame(game.id)">
                 <view class="icon-mark">
-                  <MarkIcon :name="game.status" :size="28" :color="theme.accent" />
-                </view>
-                <view class="icon-mark">
                   <MarkIcon
                     :name="game.onShelf ? 'shelfOn' : 'shelf'"
                     :size="28"
@@ -139,6 +114,9 @@
             </view>
             <text class="icon-name icon-title" :style="{ color: theme.text }" @click="goGame(game.id)">
               {{ game.title }}
+            </text>
+            <text class="icon-stat" :style="{ color: theme.muted }" @click="goGame(game.id)">
+              {{ playLine(game) }}
             </text>
           </view>
         </view>
@@ -172,9 +150,9 @@
             <!-- #endif -->
             <view class="plain-mid" @click="goGame(game.id)">
               <text class="plain-name" :style="{ color: theme.text }">{{ game.title }}</text>
+              <text class="plain-stat" :style="{ color: theme.muted }">{{ playLine(game) }}</text>
             </view>
             <view class="plain-icons" @click="goGame(game.id)">
-              <MarkIcon :name="game.status" :size="28" :color="theme.accent" />
               <MarkIcon
                 :name="game.onShelf ? 'shelfOn' : 'shelf'"
                 :size="28"
@@ -218,46 +196,37 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
-import PackShelf from '../../components/PackShelf.vue'
 import NavMenu from '../../components/NavMenu.vue'
 import MarkIcon from '../../components/MarkIcon.vue'
 import {
   gameCover,
   listMyGamesByPlatform,
-  listMyGamesFiltered,
-  listShelfGames,
+  localMidnight,
   PLATFORM_LABELS,
   PLATFORMS,
   reloadFromStorage,
-  removeGame,
 } from '../../services/catalog'
-import { consumeHomeStatus } from '../../services/home-intent'
 import { appearanceTheme } from '../../services/appearance'
 import { getPlatformProfile } from '../../theme/store'
 import { libraryPlatform, setLibraryPlatform } from '../../services/library-theme'
+import { gamePlayLine, platformSummary } from '../../services/play-summary'
 import { useRootPageMotion } from '../../composables/useRootPageMotion'
-import type { Game, Platform, PlayStatus } from '../../types/catalog'
-import { PLAY_STATUSES, STATUS_LABELS } from '../../types/catalog'
+import type { Game, Platform } from '../../types/catalog'
 
 const { motionClass } = useRootPageMotion()
 const platforms = PLATFORMS
 const labels = PLATFORM_LABELS
-const playStatuses = PLAY_STATUSES
-const statusLabels = STATUS_LABELS
 const platform = libraryPlatform
-const statusFilter = ref<'all' | PlayStatus>('all')
-const shelfGames = ref<Game[]>(listShelfGames('switch'))
 const listedGames = ref<Game[]>([])
+const today = ref(localMidnight())
+const summary = computed(() => platformSummary(listedGames.value, platform.value, today.value))
 const platformTotal = ref(0)
-const listKey = ref(0)
 const fabPressed = ref(false)
 const viewMode = ref<'icons' | 'list'>('list')
 
-type SegId = 'platform' | 'status' | 'view'
-type StatusItem = 'all' | PlayStatus
+type SegId = 'platform' | 'view'
 
 const platformSegEl = ref()
-const statusSegEl = ref()
 const viewSegEl = ref()
 const grownSeg = ref<SegId | null>(null)
 const segFloat = ref<Partial<Record<SegId, number>>>({})
@@ -265,40 +234,26 @@ const segFloat = ref<Partial<Record<SegId, number>>>({})
 const theme = appearanceTheme
 const profile = computed(() => getPlatformProfile(platform.value))
 
-const shelfPlatform = computed(() => platform.value)
-
-const shelfBorder = computed(() =>
-  platform.value === 'switch' ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.12)',
-)
-
 const pageStyle = computed(() => ({
   background: theme.value.pageBg,
 }))
 
 const fabTextColor = computed(() => theme.value.tabActiveText)
 
-const listEmptyText = computed(() => {
-  if (platformTotal.value === 0) return '该平台暂无游戏'
-  return `列表里没有${STATUS_LABELS[statusFilter.value as PlayStatus]}的游戏`
-})
+const listEmptyText = computed(() => '该平台暂无游戏')
 
 const segTheme = computed(() => ({ track: theme.value.tabBg, thumb: theme.value.tabActiveBg }))
 
-const statusItems: StatusItem[] = ['all', ...PLAY_STATUSES]
-
 const platformIndex = computed(() => platforms.indexOf(platform.value))
-const statusIndex = computed(() => Math.max(0, statusItems.indexOf(statusFilter.value)))
 const viewIndex = computed(() => (viewMode.value === 'icons' ? 0 : 1))
 
 function segCount(id: SegId) {
   if (id === 'platform') return platforms.length
-  if (id === 'status') return statusItems.length
   return 2
 }
 
 function segCommitted(id: SegId) {
   if (id === 'platform') return platformIndex.value
-  if (id === 'status') return statusIndex.value
   return viewIndex.value
 }
 
@@ -361,13 +316,6 @@ const platformThumbStyle = computed(() =>
   ),
 )
 
-const statusThumbStyle = computed(() =>
-  thumbBox(
-    'status',
-    statusItems.map(() => theme.value.tabActiveBg),
-  ),
-)
-
 const viewThumbStyle = computed(() => thumbBox('view', [segTheme.value.thumb, segTheme.value.thumb]))
 
 function platformTextStyle(item: Platform) {
@@ -378,19 +326,6 @@ function platformTextStyle(item: Platform) {
   }
 }
 
-function statusTextStyle(item: StatusItem) {
-  const on = statusItems[segHighlight('status')] === item
-  return {
-    color: on ? theme.value.tabActiveText : theme.value.muted,
-    fontWeight: on ? 600 : 400,
-  }
-}
-
-function statusMarkColor(item: StatusItem) {
-  const on = statusItems[segHighlight('status')] === item
-  return on ? theme.value.tabActiveText : theme.value.accent
-}
-
 function segTextStyle(mode: 'icons' | 'list') {
   const on = (segHighlight('view') === 0 ? 'icons' : 'list') === mode
   return {
@@ -399,38 +334,26 @@ function segTextStyle(mode: 'icons' | 'list') {
   }
 }
 
-async function refresh(animate = false) {
+function playLine(game: Game) {
+  return gamePlayLine(game)
+}
+
+async function refresh() {
+  today.value = localMidnight()
   await reloadFromStorage()
   const all = listMyGamesByPlatform(platform.value)
   platformTotal.value = all.length
-  shelfGames.value = listShelfGames(platform.value)
-  const status = statusFilter.value === 'all' ? undefined : statusFilter.value
-  listedGames.value = all.filter((game) => !status || game.status === status)
-  if (animate) {
-    listKey.value += 1
-  }
-}
-
-function selectStatus(item: 'all' | PlayStatus) {
-  if (statusFilter.value === item) return
-  statusFilter.value = item
-  refresh(true)
+  listedGames.value = all
 }
 
 function selectPlatform(item: Platform) {
   if (platform.value === item) return
   setLibraryPlatform(item)
-  refresh(true)
+  refresh()
 }
 
 onShow(() => {
-  const intent = consumeHomeStatus()
-  if (intent) {
-    statusFilter.value = intent
-    const order: Platform[] = ['switch', 'ps5', 'steam']
-    setLibraryPlatform(order.find((item) => listMyGamesFiltered(item, intent).length > 0) ?? 'switch')
-  }
-  refresh(true)
+  refresh()
 })
 
 function coverOf(game: Game) {
@@ -442,10 +365,6 @@ function commitSeg(id: SegId, index: number) {
   if (next === segCommitted(id)) return
   if (id === 'platform') {
     selectPlatform(platforms[next])
-    return
-  }
-  if (id === 'status') {
-    selectStatus(statusItems[next])
     return
   }
   viewMode.value = next === 0 ? 'icons' : 'list'
@@ -486,14 +405,14 @@ function eventPoint(event: PointEvent) {
 
 function segElement(id: SegId) {
   const inst =
-    id === 'platform' ? platformSegEl.value : id === 'status' ? statusSegEl.value : viewSegEl.value
+    id === 'platform' ? platformSegEl.value : viewSegEl.value
   const fromRef = inst?.$el ?? inst
   if (fromRef && typeof fromRef.getBoundingClientRect === 'function') {
     const rect = fromRef.getBoundingClientRect()
     if (rect && rect.width > 0) return fromRef as HTMLElement
   }
   if (typeof document === 'undefined') return null
-  const index = id === 'platform' ? 0 : id === 'status' ? 1 : 2
+  const index = id === 'platform' ? 0 : 1
   return (document.querySelectorAll('.seg')[index] as HTMLElement) || null
 }
 
@@ -562,7 +481,7 @@ const nativeSegs: Array<{
 }> = []
 
 function bindNativeSegs() {
-  const ids: SegId[] = ['platform', 'status', 'view']
+  const ids: SegId[] = ['platform', 'view']
   const nodes = typeof document === 'undefined' ? [] : document.querySelectorAll('.seg')
   ids.forEach((id, index) => {
     const el = nodes[index] as HTMLElement | undefined
@@ -667,23 +586,6 @@ function goGame(id: string) {
   uni.navigateTo({ url: `/pages/game/detail?id=${id}` })
 }
 
-function confirmRemove(id: string) {
-  uni.showModal({
-    title: '删除游戏',
-    content: '确定从当前平台的游戏库中移除吗？资料库里的条目不会被删掉。',
-    confirmColor: '#e60012',
-    success: async (res) => {
-      if (!res.confirm) return
-      if (!(await removeGame(id))) {
-        uni.showToast({ title: '删除失败', icon: 'none' })
-        return
-      }
-      refresh(false)
-      uni.showToast({ title: '已删除', icon: 'success' })
-    },
-  })
-}
-
 function goAdd() {
   uni.navigateTo({
     url: `/pages/catalog/index?platform=${platform.value}`,
@@ -721,6 +623,36 @@ function goAdd() {
 .seg.seg-wide {
   width: 100%;
   margin-bottom: 16rpx;
+}
+
+.totals {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+  margin: 8rpx 0 24rpx;
+}
+
+.totals-row {
+  display: flex;
+}
+
+.total {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4rpx;
+}
+
+.total-num {
+  font-size: 36rpx;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.total-name {
+  font-size: 22rpx;
 }
 
 .status-seg {
@@ -894,8 +826,8 @@ function goAdd() {
   position: relative;
   display: flex;
   align-items: center;
-  height: 148rpx;
-  padding: 0 96rpx 0 50%;
+  min-height: 176rpx;
+  padding: 16rpx 96rpx 16rpx 50%;
   box-sizing: border-box;
   border-radius: 24rpx;
   overflow: hidden;
@@ -960,6 +892,22 @@ function goAdd() {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
+}
+
+.plain-row .plain-mid {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6rpx;
+}
+
+.plain-stat,
+.icon-stat {
+  width: 100%;
+  font-size: 22rpx;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .plain-icons {

@@ -2,9 +2,12 @@ import 'reflect-metadata'
 import { randomUUID } from 'crypto'
 import { ArgumentsHost, Catch, ExceptionFilter, Module } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query } from '@nestjs/common'
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common'
+import { FileInterceptor } from '@nestjs/platform-express'
+import { memoryStorage } from 'multer'
 import { ApiError } from './library'
 import * as library from './library'
+import * as journal from './journal'
 import { startDatabase } from './database'
 import { seedCatalog } from './seed'
 
@@ -13,6 +16,11 @@ class ApiFilter implements ExceptionFilter {
   catch(error: unknown, host: ArgumentsHost) {
     const response = host.switchToHttp().getResponse()
     const traceId = randomUUID()
+    const multerCode = (error as { code?: string }).code
+    if (multerCode === 'LIMIT_FILE_SIZE') {
+      response.status(400).json({ code: 'invalid', message: '单张图片不能超过 10MB', traceId })
+      return
+    }
     if (error instanceof ApiError) {
       response.status(error.status).json({ code: error.code, message: error.message, traceId })
       return
@@ -108,19 +116,69 @@ class ApiController {
     return library.restorePlan(body.userGameId, { id, ...body })
   }
 
+  @Get('me/journals/stats')
+  journalStats(@Query('monthCursor') monthCursor?: string) {
+    return journal.journalStats(monthCursor)
+  }
+
+  @Get('me/journals/review')
+  journalReview(@Query('month') month?: string) {
+    return journal.reviewMonth(month)
+  }
+
+  @Get('me/journals')
+  journals(
+    @Query('userGameId') userGameId?: string,
+    @Query('month') month?: string,
+    @Query('kind') kind?: string,
+    @Query('featured') featured?: string,
+    @Query('cursor') cursor?: string,
+    @Query('pageSize') pageSize?: string,
+  ) {
+    return journal.listJournals({ userGameId, month, kind, featured, cursor, pageSize })
+  }
+
+  @Get('me/journals/:id')
+  journalOne(@Param('id') id: string) {
+    return journal.getJournal(id)
+  }
+
   @Post('me/games/:id/journals')
-  addJournal(@Param('id') id: string, @Body() body: { at: number; text: string; image?: string }) {
-    return library.addJournal(id, body)
+  async addJournal(
+    @Param('id') id: string,
+    @Body() body: { entryDate?: string; text?: string; kind?: string; images?: unknown; idempotencyKey?: string },
+  ) {
+    const entry = await journal.createJournal(id, body)
+    return { entry, game: await library.getOwned(id) }
   }
 
   @Patch('me/journals/:id')
-  patchJournal(@Param('id') id: string, @Body() body: { at?: number; text?: string; image?: string }) {
-    return library.patchJournal(id, body)
+  async patchJournal(
+    @Param('id') id: string,
+    @Body() body: { entryDate?: string; text?: string; kind?: string; images?: unknown; featured?: boolean; version?: number },
+  ) {
+    const entry = await journal.patchJournal(id, body)
+    return { entry, game: await library.getOwned(entry.game.userGameId) }
   }
 
   @Delete('me/journals/:id')
-  deleteJournal(@Param('id') id: string) {
-    return library.deleteJournal(id)
+  async deleteJournal(@Param('id') id: string, @Body() body: { version?: number }) {
+    const result = await journal.deleteJournal(id, body?.version)
+    return { ok: true, game: await library.getOwned(result.userGameId) }
+  }
+
+  @Post('me/assets')
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } }))
+  upload(@UploadedFile() file: { buffer: Buffer; size: number }) {
+    return journal.saveUpload(file)
+  }
+
+  @Get('me/assets/:id/content')
+  async asset(@Param('id') id: string, @Res() res: { setHeader: (name: string, value: string) => void; end: (body: Buffer) => void }) {
+    const file = await journal.readAssetFile(id)
+    res.setHeader('Content-Type', file.mime)
+    res.setHeader('Cache-Control', 'private, max-age=86400')
+    res.end(file.body)
   }
 }
 
@@ -130,6 +188,7 @@ class AppModule {}
 async function bootstrap() {
   await startDatabase()
   await seedCatalog()
+  await journal.prepareJournal()
   const app = await NestFactory.create(AppModule)
   app.setGlobalPrefix('api/v1')
   app.enableCors({ origin: true })

@@ -6,6 +6,10 @@ import type {
   Game,
   GamePatch,
   GamesByPlatform,
+  JournalKind,
+  JournalRecord,
+  JournalReview,
+  JournalStats,
   Platform,
   PlayStatus,
   Player,
@@ -311,29 +315,59 @@ export async function restorePlayPlan(gameId: string, plan: { id: string; at: nu
   }
 }
 
-export async function addJournalEntry(gameId: string, input: { at: number; text: string; image?: string }) {
-  try {
-    return await owned(`/me/games/${gameId}/journals`, 'POST', input)
-  } catch {
-    return undefined
-  }
+export async function listJournals(query: {
+  userGameId?: string
+  month?: string
+  kind?: string
+  featured?: boolean
+  cursor?: string
+}) {
+  const parts = [
+    'pageSize=20',
+    query.userGameId ? `userGameId=${encodeURIComponent(query.userGameId)}` : '',
+    query.month ? `month=${encodeURIComponent(query.month)}` : '',
+    query.kind ? `kind=${encodeURIComponent(query.kind)}` : '',
+    query.featured ? 'featured=true' : '',
+    query.cursor ? `cursor=${encodeURIComponent(query.cursor)}` : '',
+  ].filter(Boolean)
+  return api<{ items: JournalRecord[]; nextCursor: string | null }>('GET', `/me/journals?${parts.join('&')}`)
 }
 
-export async function updateJournalEntry(gameId: string, entryId: string, patch: { at?: number; text?: string; image?: string }) {
-  try {
-    return await owned(`/me/journals/${entryId}`, 'PATCH', patch)
-  } catch {
-    return undefined
-  }
+export async function journalStats(monthCursor?: string) {
+  const path = monthCursor ? `/me/journals/stats?monthCursor=${encodeURIComponent(monthCursor)}` : '/me/journals/stats'
+  return api<JournalStats>('GET', path)
 }
 
-export async function removeJournalEntry(gameId: string, entryId: string) {
-  try {
-    await owned(`/me/journals/${entryId}`, 'DELETE')
-    return true
-  } catch {
-    return false
-  }
+export async function journalReview(month: string) {
+  return api<JournalReview>('GET', `/me/journals/review?month=${encodeURIComponent(month)}`)
+}
+
+export async function getJournal(id: string) {
+  return api<JournalRecord>('GET', `/me/journals/${id}`)
+}
+
+export async function createJournal(
+  gameId: string,
+  input: { entryDate: string; text: string; kind: JournalKind; images: { assetId: string }[]; idempotencyKey: string },
+) {
+  const result = await api<{ entry: JournalRecord; game: Game }>('POST', `/me/games/${gameId}/journals`, input)
+  replaceOwned(result.game)
+  return result.entry
+}
+
+export async function patchJournal(
+  entryId: string,
+  patch: { entryDate?: string; text?: string; kind?: JournalKind; images?: { assetId: string }[]; featured?: boolean; version: number },
+) {
+  const result = await api<{ entry: JournalRecord; game: Game }>('PATCH', `/me/journals/${entryId}`, patch)
+  replaceOwned(result.game)
+  return result.entry
+}
+
+export async function deleteJournal(entryId: string, version: number) {
+  const result = await api<{ ok: boolean; game: Game }>('DELETE', `/me/journals/${entryId}`, { version })
+  replaceOwned(result.game)
+  return true
 }
 
 export function listGamesByPlatform(platform: Platform): Game[] {

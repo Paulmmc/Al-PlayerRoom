@@ -12,36 +12,6 @@
       />
     </view>
 
-    <view class="status-tabs">
-      <view
-        class="status-tab"
-        :class="{ on: statusFilter === 'all' }"
-        @click="selectStatus('all')"
-      >
-        <text
-          class="status-tab-text"
-          :style="{ color: statusFilter === 'all' ? theme.tabActiveText : theme.muted }"
-        >
-          全部
-        </text>
-      </view>
-      <view
-        v-for="item in playStatuses"
-        :key="item"
-        class="status-tab"
-        :class="{ on: statusFilter === item }"
-        :style="statusFilter === item ? { background: statusColors[item], borderColor: statusColors[item] } : {}"
-        @click="selectStatus(item)"
-      >
-        <text
-          class="status-tab-text"
-          :style="{ color: statusFilter === item ? (item === 'shelved' ? '#ffffff' : '#1a1a1a') : theme.muted }"
-        >
-          {{ statusLabels[item] }}
-        </text>
-      </view>
-    </view>
-
     <view v-if="results.length" class="list" :class="{ 'list-eshop': eshopOnly }">
       <StoreGameCard
         v-for="game in results"
@@ -65,18 +35,12 @@ import { computed, ref, watch } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import StoreGameCard from '../../components/StoreGameCard.vue'
 import { getGame, reloadFromStorage, removeGame, searchMyGames, setOnShelf } from '../../services/catalog'
-import type { Game, PlayStatus } from '../../types/catalog'
-import { PLAY_STATUSES, STATUS_COLORS, STATUS_LABELS } from '../../types/catalog'
+import type { Game } from '../../types/catalog'
 import { applyLibraryNav, libraryPlatform } from '../../services/library-theme'
 import { appearanceTheme } from '../../services/appearance'
 
 const keyword = ref('')
-const statusFilter = ref<'all' | PlayStatus>('all')
 const results = ref<Game[]>([])
-const matchedCount = ref(0)
-const playStatuses = PLAY_STATUSES
-const statusLabels = STATUS_LABELS
-const statusColors = STATUS_COLORS
 const theme = appearanceTheme
 const pageStyle = computed(() => ({
   background: theme.value.pageBg,
@@ -91,26 +55,11 @@ const eshopOnly = computed(
   () => results.value.length > 0 && results.value.every((g) => g.platform === 'switch'),
 )
 
-const emptyText = computed(() => {
-  if (statusFilter.value !== 'all' && matchedCount.value > 0 && results.value.length === 0) {
-    return `${STATUS_LABELS[statusFilter.value]}里没有匹配的游戏`
-  }
-  return '没有找到相关游戏'
-})
+const emptyText = computed(() => '没有找到相关游戏')
 
 async function refresh() {
   await reloadFromStorage()
-  const matched = searchMyGames(keyword.value)
-  matchedCount.value = matched.length
-  results.value =
-    statusFilter.value === 'all'
-      ? matched
-      : matched.filter((game) => game.status === statusFilter.value)
-}
-
-function selectStatus(item: 'all' | PlayStatus) {
-  statusFilter.value = item
-  refresh()
+  results.value = searchMyGames(keyword.value)
 }
 
 watch(keyword, () => {
@@ -127,7 +76,7 @@ async function toggleShelf(id: string) {
   if (!game) return
   const updated = await setOnShelf(id, !game.onShelf)
   if (!updated) {
-    uni.showToast({ title: '这个平台的书架最多 8 本', icon: 'none' })
+    uni.showToast({ title: '封盘失败', icon: 'none' })
     return
   }
   refresh()

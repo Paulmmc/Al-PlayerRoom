@@ -14,18 +14,6 @@
         <text>{{ appearanceTheme.name }}　›</text>
       </view>
     </view>
-
-    <view class="status-list">
-      <view
-        v-for="item in playStatuses"
-        :key="item"
-        class="status-row"
-        @click="openStatus(item)"
-      >
-        <MarkIcon :name="item" :size="28" :color="theme.accent" />
-        <text class="status-count">{{ counts[item] }}</text>
-      </view>
-    </view>
   </view>
   <view v-else class="page empty" :class="motionClass">
     <text class="empty-text">玩家不存在</text>
@@ -37,21 +25,17 @@
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import {
-  countMyGamesByStatus,
   CURRENT_PLAYER_ID,
   getMe,
   getPlayer,
+  listMyGames,
   reloadFromStorage,
 } from '../../services/catalog'
-import { requestHomeStatus } from '../../services/home-intent'
-import type { Player, PlayStatus } from '../../types/catalog'
-import { PLAY_STATUSES } from '../../types/catalog'
-import MarkIcon from '../../components/MarkIcon.vue'
+import type { Player } from '../../types/catalog'
 import NavMenu from '../../components/NavMenu.vue'
 import { libraryPlatform } from '../../services/library-theme'
 import { appearanceTheme, openAppearance } from '../../services/appearance'
 import { useRootPageMotion } from '../../composables/useRootPageMotion'
-import { goRootPage } from '../../services/root-transition'
 
 const { motionClass } = useRootPageMotion()
 const player = ref<Player | undefined>()
@@ -67,22 +51,13 @@ const screenStyle = computed(() => ({
   '--on-accent': theme.value.tabActiveText,
   '--line': theme.value.tabBg,
 }))
-const counts = ref(countMyGamesByStatus())
-const playStatuses = PLAY_STATUSES
-
-const totalCount = computed(
-  () =>
-    counts.value.playing +
-    counts.value.backlog +
-    counts.value.done +
-    counts.value.shelved,
-)
+const totalCount = ref(0)
 
 async function refresh(id: string) {
   await reloadFromStorage()
   const resolvedId = id || CURRENT_PLAYER_ID
   player.value = getPlayer(resolvedId) ?? getMe()
-  counts.value = countMyGamesByStatus()
+  totalCount.value = listMyGames().length
 }
 
 let pageId = CURRENT_PLAYER_ID
@@ -96,10 +71,6 @@ onShow(() => {
   refresh(pageId)
 })
 
-function openStatus(status: PlayStatus) {
-  requestHomeStatus(status)
-  goRootPage('profile', 'home', '/pages/home/index')
-}
 </script>
 
 <style scoped>

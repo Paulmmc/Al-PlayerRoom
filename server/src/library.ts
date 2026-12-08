@@ -1,15 +1,9 @@
 import { randomUUID } from 'crypto'
 import { pool } from './database'
+import { ApiError } from './errors'
+import { recentForGame } from './journal'
 
-export class ApiError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string,
-  ) {
-    super(message)
-  }
-}
+export { ApiError }
 
 const USER = 'p-me'
 const TARGET_LIMIT = 80
@@ -79,11 +73,7 @@ async function plansOf(userGameId: string) {
 }
 
 async function journalOf(userGameId: string) {
-  const result = await pool.query(
-    `SELECT id, at, text, image FROM journal_entries WHERE user_game_id = $1 ORDER BY at DESC`,
-    [userGameId],
-  )
-  return result.rows
+  return recentForGame(userGameId)
 }
 
 export async function toGame(row: OwnedRow) {
@@ -261,13 +251,6 @@ export async function patchOwned(
   let onShelf = current.rows[0].on_shelf
   let shelfAt = 0
   if (patch.onShelf === true && !onShelf) {
-    const occupied = await pool.query(
-      `SELECT count(*)::int AS n FROM user_games ug
-       JOIN game_editions e ON e.id = ug.edition_id
-       WHERE ug.user_id = $1 AND ug.removed_at IS NULL AND ug.on_shelf AND e.platform = $2`,
-      [USER, current.rows[0].platform],
-    )
-    if (occupied.rows[0].n >= 8) throw new ApiError(409, 'shelf_full', '这个平台的书架最多 8 本')
     onShelf = true
     shelfAt = Date.now()
   }
@@ -644,45 +627,3 @@ export async function restorePlan(
   return getOwned(userGameId)
 }
 
-export async function addJournal(userGameId: string, input: { at: number; text: string; image?: string }) {
-  await requireOwned(userGameId)
-  const text = input.text?.trim().slice(0, 200) || ''
-  const image = input.image || ''
-  if (!text && !image) throw new ApiError(400, 'invalid', '先写一点内容')
-  const id = `j-${Date.now()}`
-  await pool.query(
-    `INSERT INTO journal_entries (id, user_game_id, at, text, image) VALUES ($1, $2, $3, $4, $5)`,
-    [id, userGameId, input.at, text, image],
-  )
-  return getOwned(userGameId)
-}
-
-export async function patchJournal(entryId: string, patch: { at?: number; text?: string; image?: string }) {
-  const current = await pool.query(
-    `SELECT e.user_game_id, e.text, e.image, e.at FROM journal_entries e
-     JOIN user_games ug ON ug.id = e.user_game_id
-     WHERE e.id = $1 AND ug.user_id = $2`,
-    [entryId, USER],
-  )
-  if (!current.rows[0]) throw new ApiError(404, 'not_found', '没有这条手账')
-  const text = patch.text === undefined ? current.rows[0].text : patch.text.trim().slice(0, 200)
-  const image = patch.image === undefined ? current.rows[0].image : patch.image
-  if (!text && !image) throw new ApiError(400, 'invalid', '先写一点内容')
-  await pool.query(
-    `UPDATE journal_entries SET text = $2, image = $3, at = $4, version = version + 1 WHERE id = $1`,
-    [entryId, text, image, patch.at ?? current.rows[0].at],
-  )
-  return getOwned(current.rows[0].user_game_id)
-}
-
-export async function deleteJournal(entryId: string) {
-  const current = await pool.query(
-    `SELECT e.user_game_id FROM journal_entries e
-     JOIN user_games ug ON ug.id = e.user_game_id
-     WHERE e.id = $1 AND ug.user_id = $2`,
-    [entryId, USER],
-  )
-  if (!current.rows[0]) throw new ApiError(404, 'not_found', '没有这条手账')
-  await pool.query(`DELETE FROM journal_entries WHERE id = $1`, [entryId])
-  return getOwned(current.rows[0].user_game_id)
-}

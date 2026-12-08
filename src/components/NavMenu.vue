@@ -91,7 +91,9 @@ try {
 
 const items = [
   { key: 'home' as const, label: '游戏库', url: '/pages/home/index' },
+  { key: 'shelf' as const, label: '归档室', url: '/pages/shelf/index' },
   { key: 'schedule' as const, label: '排期', url: '/pages/schedule/index' },
+  { key: 'journal' as const, label: '手账', url: '/pages/journal/index' },
   { key: 'profile' as const, label: '我的', url: '/pages/player/profile' },
 ]
 

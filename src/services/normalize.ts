@@ -47,6 +47,13 @@ function resolveCover(game: Game): string {
   return `/static/games/${match.id}/${file}`
 }
 
+const JOURNAL_TEXT_LIMIT = 1000
+
+function clipJournalText(value: string) {
+  const chars = Array.from(value.replace(/^\s+|\s+$/g, ''))
+  return chars.length > JOURNAL_TEXT_LIMIT ? chars.slice(0, JOURNAL_TEXT_LIMIT).join('') : chars.join('')
+}
+
 export function normalizeJournal(value: unknown): JournalEntry[] {
   if (!Array.isArray(value)) return []
   const entries: JournalEntry[] = []
@@ -54,14 +61,27 @@ export function normalizeJournal(value: unknown): JournalEntry[] {
     if (!raw || typeof raw !== 'object') continue
     const item = raw as Partial<JournalEntry>
     if (!item.id) continue
-    const text = typeof item.text === 'string' ? item.text.trim().slice(0, 200) : ''
+    const text = typeof item.text === 'string' ? clipJournalText(item.text) : ''
     const image = typeof item.image === 'string' ? item.image : ''
-    if (!text && !image) continue
+    const images = Array.isArray(item.images) ? item.images.filter((image) => image && image.assetId && image.url) : undefined
+    const imageUnavailable = item.imageUnavailable === true
+    if (!text && !image && !images?.length && !imageUnavailable) continue
     const at = typeof item.at === 'number' && Number.isFinite(item.at) ? item.at : Date.now()
-    entries.push({ id: String(item.id), at, text, image })
+    entries.push({
+      id: String(item.id),
+      at,
+      text,
+      image: image || images?.[0]?.url || '',
+      entryDate: typeof item.entryDate === 'string' ? item.entryDate : undefined,
+      kind: item.kind,
+      featured: item.featured === true,
+      version: typeof item.version === 'number' ? item.version : undefined,
+      images,
+      imageUnavailable,
+    })
   }
   entries.sort((a, b) => b.at - a.at)
-  return entries.slice(0, 30)
+  return entries
 }
 
 export const PLAN_TARGET_LIMIT = 80

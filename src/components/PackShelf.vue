@@ -34,9 +34,6 @@
         <view class="focus-title-row">
           <text class="focus-name" :style="{ color: text }">{{ focusGame.title }}</text>
           <view @click.stop="onOpen(focusGame.id)">
-            <MarkIcon :name="focusGame.status" :size="28" :color="accent || text" />
-          </view>
-          <view @click.stop="onOpen(focusGame.id)">
             <MarkIcon
               :name="focusGame.onShelf ? 'shelfOn' : 'shelf'"
               :size="28"

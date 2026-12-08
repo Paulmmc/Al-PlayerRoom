@@ -28,7 +28,6 @@
       </view>
     </view>
     <view class="card-icons" @click.stop="emit('open', game.id)">
-      <MarkIcon :name="game.status" :size="28" :color="theme.accent" />
       <MarkIcon :name="game.onShelf ? 'shelfOn' : 'shelf'" :size="28" :color="theme.accent" />
     </view>
   </view>
@@ -58,7 +57,6 @@
       <text class="ps-summary">{{ game.summary }}</text>
     </view>
     <view class="card-icons" @click.stop="emit('open', game.id)">
-      <MarkIcon :name="game.status" :size="28" :color="theme.accent" />
       <MarkIcon :name="game.onShelf ? 'shelfOn' : 'shelf'" :size="28" :color="theme.accent" />
     </view>
   </view>
@@ -96,7 +94,6 @@
       </text>
     </view>
     <view class="card-icons" @click.stop="emit('open', game.id)">
-      <MarkIcon :name="game.status" :size="28" :color="theme.accent" />
       <MarkIcon :name="game.onShelf ? 'shelfOn' : 'shelf'" :size="28" :color="theme.accent" />
     </view>
   </view>

@@ -36,16 +36,6 @@
       <text class="summary" :style="{ color: theme.muted }">{{ game.summary }}</text>
       <view class="menus">
         <SlidePick
-          :options="statusOptions"
-          :value="game.status"
-          :track="segTrack"
-          :thumb="theme.tabActiveBg"
-          :active="theme.tabActiveText"
-          :muted="theme.muted"
-          :accent="theme.accent"
-          @pick="setStatus"
-        />
-        <SlidePick
           :options="shelfOptions"
           :value="game.onShelf ? 'on' : 'off'"
           :track="segTrack"
@@ -75,117 +65,18 @@
     <view class="journal fade-in-late">
       <view class="journal-head">
         <text class="section-label" :style="{ color: theme.text }">手账</text>
-        <text
-          v-if="!journalOpen"
-          class="journal-add"
-          :style="{ color: theme.accent }"
-          @click="openJournal()"
-        >
-          记一笔
-        </text>
+        <text class="journal-add" :style="{ color: theme.accent }" @click="writeJournal">记一笔</text>
       </view>
-      <text
-        v-if="!game.journal.length && !journalOpen"
-        class="journal-empty"
-        :style="{ color: theme.muted }"
-      >
-        还没有记录
-      </text>
-      <view v-if="journalOpen || game.journal.length" class="axis">
-        <view v-if="journalOpen" class="axis-row">
-          <view class="axis-side">
-            <text class="axis-date" :style="{ color: theme.muted }">{{ monthDayLabel(journalDate) }}</text>
-            <view class="axis-rail">
-              <view v-if="game.journal.length" class="axis-line" :style="{ background: theme.muted }" />
-              <view class="axis-dot hollow" :style="{ borderColor: theme.accent }" />
-            </view>
-          </view>
-          <view class="journal-form axis-card" :style="{ background: theme.cardBg }">
-            <picker mode="date" :value="journalDate" @change="onJournalDate">
-              <view class="journal-date" :style="{ color: theme.text }">{{ journalDate }}</view>
-            </picker>
-            <textarea
-              class="journal-text"
-              v-model="journalText"
-              maxlength="200"
-              placeholder="写今天玩到哪了"
-              placeholder-class="note-placeholder"
-              :style="{ color: theme.text }"
-            />
-            <view class="journal-photo" @click="pickJournalImage">
-              <image
-                v-if="journalImage"
-                class="journal-photo-img"
-                :src="journalImage"
-                mode="aspectFill"
-              />
-              <text v-else class="journal-photo-hint" :style="{ color: theme.muted }">
-                贴一张图（可选）
-              </text>
-            </view>
-            <text v-if="journalImage" class="journal-clear" @click.stop="journalImage = ''">
-              清除图片
-            </text>
-            <view class="journal-actions">
-              <text class="journal-cancel" :style="{ color: theme.muted }" @click="closeJournal">
-                取消
-              </text>
-              <text class="journal-save" :style="{ color: theme.accent }" @click="saveJournal">
-                保存
-              </text>
-            </view>
-          </view>
-        </view>
-        <view
-          v-for="row in journalRows"
-          :key="row.entry.id"
-          class="axis-row"
-        >
-          <view class="axis-side">
-            <text v-if="row.showDate" class="axis-date" :style="{ color: theme.muted }">
-              {{ row.monthDay }}
-            </text>
-            <text v-if="row.showYear" class="axis-year" :style="{ color: theme.muted }">
-              {{ row.year }}
-            </text>
-            <view class="axis-rail">
-              <view
-                v-if="!row.isLast"
-                class="axis-line"
-                :style="{ background: theme.muted }"
-              />
-              <view class="axis-dot" :style="{ background: theme.accent }" />
-            </view>
-          </view>
-          <view
-            class="axis-card"
-            :style="{ background: theme.cardBg }"
-            @touchstart="holdStart(row.entry.id, $event)"
-            @touchmove="holdMove"
-            @touchend="holdEnd"
-            @touchcancel="holdEnd"
-            @mousedown="holdStart(row.entry.id, $event)"
-            @mousemove="holdMove"
-            @mouseup="holdEnd"
-            @mouseleave="holdCancel"
-            @click="onJournalCardClick(row.entry.id)"
-          >
-            <image
-              v-if="row.entry.image"
-              class="journal-img"
-              :src="row.entry.image"
-              mode="aspectFill"
-            />
-            <text v-if="row.entry.text" class="journal-body" :style="{ color: theme.text }">
-              {{ row.entry.text }}
-            </text>
-            <view v-if="heldJournalId === row.entry.id" class="journal-actions" @click.stop>
-              <text :style="{ color: theme.accent }" @click="openJournal(row.entry)">编辑</text>
-              <text class="journal-delete" @click="confirmRemoveJournal(row.entry.id)">删除</text>
-            </view>
-          </view>
-        </view>
-      </view>
+      <text v-if="!recentJournal.length" class="journal-empty" :style="{ color: theme.muted }">还没有记录</text>
+      <JournalCard
+        v-for="item in recentJournal"
+        :key="item.id"
+        :item="item"
+        @open="openJournal(item.id)"
+        @menu="journalActions(item)"
+        @preview="previewJournal(item, $event)"
+      />
+      <text v-if="recentJournal.length" class="journal-more" :style="{ color: theme.accent }" @click="allJournal">查看全部手账</text>
     </view>
 
     <button
@@ -206,47 +97,37 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { onBackPress, onHide, onLoad, onShow } from '@dcloudio/uni-app'
-import { useLongPress } from '../../composables/useLongPress'
+import JournalCard from '../../components/JournalCard.vue'
 import PlanSheet from '../../components/PlanSheet.vue'
+import { mediaUrl } from '../../services/api'
+import type { ApiFailure } from '../../services/api'
 import {
-  addJournalEntry,
+  deleteJournal,
   gameCover,
   getGame,
+  patchJournal,
   platformLabel,
   reloadFromStorage,
   removeGame,
-  removeJournalEntry,
   setOnShelf,
   updateGame,
-  updateJournalEntry,
 } from '../../services/catalog'
 import { appearanceTheme } from '../../services/appearance'
 import { libraryPlatform, applyLibraryNav } from '../../services/library-theme'
 import SlidePick from '../../components/SlidePick.vue'
 import type { ChoiceOption } from '../../components/choice-menus'
-import type { Game, JournalEntry, PlayStatus } from '../../types/catalog'
-import { PLAY_STATUSES, STATUS_LABELS } from '../../types/catalog'
+import { journalState, openJournalMenu } from '../../services/journal-state'
+import { shanghaiToday } from '../../services/journal-date'
+import type { Game, JournalEntry, JournalRecord } from '../../types/catalog'
 
 const gameId = ref('')
 const game = ref<Game | undefined>()
 const note = ref('')
-const journalOpen = ref(false)
 const planOpen = ref(false)
-const heldJournalId = ref('')
-const journalHold = useLongPress()
-const editingJournalId = ref('')
-const journalDate = ref(todayText())
-const journalText = ref('')
-const journalImage = ref('')
 const shelfOptions: ChoiceOption[] = [
-  { value: 'on', label: '上架', icon: 'shelfUp' },
-  { value: 'off', label: '下架', icon: 'shelfDown' },
+  { value: 'on', label: '封盘', icon: 'shelfUp' },
+  { value: 'off', label: '开封', icon: 'shelfDown' },
 ]
-const statusOptions = PLAY_STATUSES.map((item) => ({
-  value: item,
-  label: STATUS_LABELS[item],
-  icon: item,
-}))
 const segTrack = computed(() => theme.value.tabBg)
 
 const theme = appearanceTheme
@@ -282,160 +163,87 @@ const tagStyle = computed(() => ({
   background: theme.value.pageBg,
 }))
 
-function todayText() {
-  return formatJournalDay(Date.now())
-}
+const recentJournal = computed(() => (game.value ? game.value.journal.slice(0, 3).map((entry) => toJournal(game.value as Game, entry)) : []))
 
-function formatJournalDay(at: number) {
-  const date = new Date(at)
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${date.getFullYear()}-${month}-${day}`
-}
-
-function monthDayLabel(value: string) {
-  const [year, month, day] = value.split('-')
-  return `${Number(month)}/${Number(day)}`
-}
-
-const journalRows = computed(() => {
-  const list = game.value?.journal ?? []
-  const thisYear = new Date().getFullYear()
-  return list.map((entry, index) => {
-    const date = new Date(entry.at)
-    const prev = index > 0 ? new Date(list[index - 1].at) : null
-    const sameDay =
-      !!prev &&
-      prev.getFullYear() === date.getFullYear() &&
-      prev.getMonth() === date.getMonth() &&
-      prev.getDate() === date.getDate()
-    return {
-      entry,
-      showDate: !sameDay,
-      showYear: !sameDay && (prev ? prev.getFullYear() !== date.getFullYear() : date.getFullYear() !== thisYear),
-      isLast: index === list.length - 1,
-      monthDay: `${date.getMonth() + 1}/${date.getDate()}`,
-      year: String(date.getFullYear()),
-    }
-  })
-})
-
-function holdStart(id: string, event: TouchEvent | MouseEvent) {
-  journalHold.start(event, () => {
-    heldJournalId.value = id
-  })
-}
-
-function holdMove(event: TouchEvent | MouseEvent) {
-  journalHold.move(event)
-}
-
-function holdEnd() {
-  journalHold.end()
-}
-
-function holdCancel() {
-  holdEnd()
-}
-
-function onJournalCardClick(id: string) {
-  if (journalHold.takeSuppressedClick()) return
-  if (heldJournalId.value === id) heldJournalId.value = ''
-  else if (heldJournalId.value) heldJournalId.value = ''
-}
-
-function dayStamp(value: string) {
-  const [year, month, day] = value.split('-').map((part) => Number(part))
-  return new Date(year, (month || 1) - 1, day || 1).getTime()
-}
-
-function openJournal(entry?: JournalEntry) {
-  editingJournalId.value = entry?.id ?? ''
-  journalDate.value = formatJournalDay(entry?.at ?? Date.now())
-  journalText.value = entry?.text ?? ''
-  journalImage.value = entry?.image ?? ''
-  journalOpen.value = true
-}
-
-function closeJournal() {
-  journalOpen.value = false
-  editingJournalId.value = ''
-}
-
-function onJournalDate(event: { detail: { value: string } }) {
-  journalDate.value = event.detail.value
-}
-
-function fileToDataUrl(path: string): Promise<string> {
-  // #ifdef H5
-  return fetch(path)
-    .then((res) => res.blob())
-    .then(
-      (blob) =>
-        new Promise<string>((resolve, reject) => {
-          const reader = new FileReader()
-          reader.onload = () => resolve(String(reader.result))
-          reader.onerror = () => reject(reader.error)
-          reader.readAsDataURL(blob)
-        }),
-    )
-  // #endif
-  // #ifndef H5
-  return Promise.resolve(path)
-  // #endif
-}
-
-function pickJournalImage() {
-  uni.chooseImage({
-    count: 1,
-    sizeType: ['compressed'],
-    sourceType: ['album', 'camera'],
-    success: async (res) => {
-      const path = res.tempFilePaths[0]
-      if (!path) return
-      try {
-        journalImage.value = await fileToDataUrl(path)
-      } catch {
-        journalImage.value = path
-      }
+function toJournal(current: Game, entry: JournalEntry): JournalRecord {
+  const images = entry.images?.length
+    ? entry.images
+    : entry.image
+      ? [{ id: entry.id, assetId: '', url: entry.image, width: null, height: null }]
+      : []
+  return {
+    id: entry.id,
+    entryDate: entry.entryDate || shanghaiToday(entry.at),
+    at: entry.at,
+    text: entry.text,
+    kind: entry.kind || 'note',
+    featured: entry.featured === true,
+    version: entry.version || 1,
+    createdAt: '',
+    updatedAt: '',
+    images,
+    imageUnavailable: entry.imageUnavailable === true,
+    editable: true,
+    game: {
+      userGameId: current.id,
+      gameId: '',
+      title: current.title,
+      platform: current.platform,
+      coverImage: current.coverImage,
+      removed: false,
     },
+  }
+}
+
+function writeJournal() {
+  if (!game.value) return
+  uni.navigateTo({ url: `/pages/journal/edit?userGameId=${game.value.id}` })
+}
+
+function openJournal(id: string) {
+  uni.navigateTo({ url: `/pages/journal/detail?id=${id}` })
+}
+
+function allJournal() {
+  if (!game.value) return
+  uni.navigateTo({ url: `/pages/journal/index?userGameId=${game.value.id}` })
+}
+
+function previewJournal(item: JournalRecord, index: number) {
+  uni.previewImage({ urls: item.images.map((image) => mediaUrl(image.url)), current: index })
+}
+
+function journalActions(item: JournalRecord) {
+  openJournalMenu(item.featured, {
+    edit: () => uni.navigateTo({ url: `/pages/journal/edit?id=${item.id}` }),
+    feature: () => void featureJournal(item),
+    remove: () => removeJournal(item),
   })
 }
 
-async function saveJournal() {
-  if (!game.value) return
-  const text = journalText.value.trim()
-  const image = journalImage.value
-  if (!text && !image) {
-    uni.showToast({ title: '写一句或贴一张图', icon: 'none' })
-    return
+async function featureJournal(item: JournalRecord) {
+  try {
+    await patchJournal(item.id, { featured: !item.featured, version: item.version })
+    await refresh()
+  } catch (error) {
+    uni.showToast({ title: (error as ApiFailure).message || '没有保存', icon: 'none' })
   }
-  const at = dayStamp(journalDate.value)
-  const updated = editingJournalId.value
-    ? await updateJournalEntry(game.value.id, editingJournalId.value, { at, text, image })
-    : await addJournalEntry(game.value.id, { at, text, image })
-  if (!updated) {
-    uni.showToast({ title: '保存失败', icon: 'none' })
-    return
-  }
-  game.value = updated
-  closeJournal()
 }
 
-function confirmRemoveJournal(entryId: string) {
-  if (!game.value) return
+function removeJournal(item: JournalRecord) {
   uni.showModal({
-    title: '删除记录',
-    content: '确定删掉这一条手账吗？游戏还会留在库里。',
+    title: '删除这条手账？',
+    content: '游戏和排期不会删除',
     confirmColor: '#e60012',
     success: async (res) => {
-      if (!res.confirm || !game.value) return
-      if (!(await removeJournalEntry(game.value.id, entryId))) {
-        uni.showToast({ title: '删除失败', icon: 'none' })
-        return
+      if (!res.confirm) return
+      try {
+        await deleteJournal(item.id, item.version)
+        journalState.dirty = true
+        await refresh()
+      } catch (error) {
+        uni.showToast({ title: (error as ApiFailure).message || '删除失败', icon: 'none' })
       }
-      reloadFromStorage()
-      game.value = getGame(game.value.id)
     },
   })
 }
@@ -458,16 +266,6 @@ onLoad((query) => {
 onShow(() => {
   refresh()
 })
-
-async function setStatus(next: string) {
-  if (!game.value || game.value.status === next) return
-  const updated = await updateGame(game.value.id, { status: next as PlayStatus })
-  if (!updated) {
-    uni.showToast({ title: '保存失败', icon: 'none' })
-    return
-  }
-  game.value = updated
-}
 
 function openPlan() {
   planOpen.value = true
@@ -493,11 +291,11 @@ async function setShelf(next: string) {
   if (game.value.onShelf === on) return
   const updated = await setOnShelf(game.value.id, on)
   if (on && !updated) {
-    uni.showToast({ title: '这个平台的书架最多 8 本', icon: 'none' })
+    uni.showToast({ title: '封盘失败', icon: 'none' })
     return
   }
   if (!updated) {
-    uni.showToast({ title: '移出失败', icon: 'none' })
+    uni.showToast({ title: '开封失败', icon: 'none' })
     return
   }
   game.value = updated
@@ -730,82 +528,8 @@ function confirmDelete() {
   margin-bottom: 16rpx;
 }
 
-.axis-row {
-  display: flex;
-  align-items: stretch;
-}
-
-.axis-side {
-  width: 144rpx;
-  flex-shrink: 0;
-  display: flex;
-  align-items: flex-start;
-  position: relative;
-}
-
-.axis-date,
-.axis-year {
-  width: 72rpx;
-  font-size: 22rpx;
-  line-height: 1.3;
-  text-align: right;
-  padding-top: 2rpx;
-}
-
-.axis-year {
-  position: absolute;
-  left: 0;
-  top: 32rpx;
-  width: 72rpx;
-}
-
-.axis-rail {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  right: 0;
-  width: 72rpx;
-}
-
-.axis-line {
-  position: absolute;
-  left: 28rpx;
-  top: 16rpx;
-  bottom: -16rpx;
-  width: 2rpx;
-  opacity: 0.45;
-}
-
-.axis-dot {
-  position: absolute;
-  left: 20rpx;
-  top: 8rpx;
-  width: 16rpx;
-  height: 16rpx;
-  border-radius: 999rpx;
-}
-
-.axis-dot.hollow {
-  background: transparent;
-  border-width: 2rpx;
-  border-style: solid;
-  box-sizing: border-box;
-}
-
-.axis-card {
-  flex: 1;
-  min-width: 0;
-  margin: 0 0 20rpx;
-  border-radius: 16rpx;
-  padding: 16rpx;
-  box-sizing: border-box;
-}
-
 .journal-add,
-.journal-save,
-.journal-cancel,
-.journal-clear,
-.journal-delete {
+.journal-more {
   font-size: 26rpx;
   font-weight: 700;
 }
@@ -816,76 +540,9 @@ function confirmDelete() {
   margin-bottom: 12rpx;
 }
 
-.journal-form,
-.journal-item {
-  border-radius: 16rpx;
-  padding: 24rpx;
-  margin-bottom: 16rpx;
-}
-
-.journal-date,
-.journal-day {
-  font-size: 24rpx;
-  font-weight: 700;
-  margin-bottom: 12rpx;
-}
-
-.journal-text {
-  width: 100%;
-  min-height: 140rpx;
-  font-size: 28rpx;
-  line-height: 1.5;
-  background: transparent;
-}
-
-.journal-photo {
-  margin-top: 12rpx;
-  height: 180rpx;
-  border-radius: 12rpx;
-  overflow: hidden;
-  background: rgba(127, 127, 127, 0.12);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.journal-photo-img,
-.journal-img {
-  width: 100%;
-  height: 180rpx;
-}
-
-.journal-img {
-  display: block;
-  margin-top: 12rpx;
-  border-radius: 12rpx;
-}
-
-.journal-photo-hint {
-  font-size: 24rpx;
-}
-
-.journal-clear {
+.journal-more {
   display: inline-block;
-  margin-top: 12rpx;
-  color: #e85a5a;
-}
-
-.journal-body {
-  display: block;
-  font-size: 28rpx;
-  line-height: 1.5;
-}
-
-.journal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 28rpx;
-  margin-top: 16rpx;
-}
-
-.journal-delete {
-  color: #e85a5a;
+  margin: 4rpx 0 16rpx;
 }
 
 .section-label {

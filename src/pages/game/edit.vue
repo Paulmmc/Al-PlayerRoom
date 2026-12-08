@@ -10,22 +10,7 @@
     <text class="catalog-hint">{{ summary }}</text>
 
     <view class="field">
-      <text class="label">状态</text>
-      <ChoiceMenu
-        :open="openMenu === 'status'"
-        :value="status"
-        :options="statusOptions"
-        :accent="theme.accent"
-        :text="theme.text"
-        :menu-bg="theme.cardBg"
-        @toggle="toggleMenu('status')"
-        @close="openMenu = null"
-        @pick="pickStatus"
-      />
-    </view>
-
-    <view class="field">
-      <text class="label">展示</text>
+      <text class="label">归档</text>
       <ChoiceMenu
         :open="openMenu === 'shelf'"
         :value="onShelf ? 'showing' : 'shelf'"
@@ -75,14 +60,13 @@ import {
 import { appearanceTheme } from '../../services/appearance'
 import { libraryPlatform, applyLibraryNav } from '../../services/library-theme'
 import ChoiceMenu from '../../components/ChoiceMenu.vue'
-import { SHELF_MENU, STATUS_MENU } from '../../components/choice-menus'
-import type { Game, Platform, PlayStatus } from '../../types/catalog'
+import { SHELF_MENU } from '../../components/choice-menus'
+import type { Game, Platform } from '../../types/catalog'
 
 const platforms = PLATFORMS
 const labels = PLATFORM_LABELS
-const statusOptions = STATUS_MENU
 const shelfOptions = SHELF_MENU
-const openMenu = ref<'status' | 'shelf' | null>(null)
+const openMenu = ref<'shelf' | null>(null)
 
 const ready = ref(false)
 const isCreate = ref(false)
@@ -94,7 +78,6 @@ const platform = ref<Platform>('switch')
 const coverColor = ref('#2a3350')
 const coverImage = ref<string | undefined>()
 const tags = ref<string[]>([])
-const status = ref<PlayStatus>('backlog')
 const onShelf = ref(false)
 const theme = appearanceTheme
 const pageTheme = computed(() => ({
@@ -133,38 +116,32 @@ onLoad(async (query) => {
   platform.value = game.platform
   coverColor.value = game.coverColor
   coverImage.value = game.coverImage || undefined
-  status.value = game.status
   onShelf.value = game.onShelf
   note.value = game.note
   ready.value = true
   applyLibraryNav('编辑游戏')
 })
 
-function toggleMenu(which: 'status' | 'shelf') {
+function toggleMenu(which: 'shelf') {
   openMenu.value = openMenu.value === which ? null : which
 }
 
-function pickStatus(value: string) {
-  status.value = value as PlayStatus
-  openMenu.value = null
-}
-
 function pickShelf(value: string) {
-  onShelf.value = value === 'shelf'
+  onShelf.value = value === 'showing'
   openMenu.value = null
 }
 
 async function save() {
   if (!ready.value || saving.value || isCreate.value) return
   saving.value = true
-  const updated = await updateGame(gameId.value, { status: status.value, note: note.value })
+  const updated = await updateGame(gameId.value, { note: note.value })
   if (!updated) {
     uni.showToast({ title: '保存失败', icon: 'none' })
     saving.value = false
     return
   }
   const shelved = await setOnShelf(updated.id, onShelf.value)
-  if (onShelf.value && !shelved) uni.showToast({ title: '这个平台的书架最多 8 本', icon: 'none' })
+  if (onShelf.value && !shelved) uni.showToast({ title: '封盘失败', icon: 'none' })
   saving.value = false
   uni.showToast({ title: '已保存', icon: 'success' })
   setTimeout(() => uni.navigateBack(), 400)

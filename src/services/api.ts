@@ -1,4 +1,11 @@
-const API = 'http://127.0.0.1:3000/api/v1'
+export const API = 'http://127.0.0.1:3000/api/v1'
+
+export function mediaUrl(url: string) {
+  if (!url) return ''
+  if (/^(https?:|data:|blob:|wxfile:|file:)/.test(url)) return url
+  if (url.startsWith('/me/')) return `${API}${url}`
+  return url
+}
 
 export type ApiFailure = {
   code: string

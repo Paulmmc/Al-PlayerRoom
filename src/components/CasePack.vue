@@ -11,9 +11,6 @@
     <view class="pack-shadow" />
     <!-- #ifndef MP -->
     <view class="pack-spine">
-      <view class="spine-state">
-        <MarkIcon :name="game.status" :size="24" color="#ffffff" />
-      </view>
       <text class="spine-title">{{ spineLabel }}</text>
       <view v-if="platform === 'switch'" class="spine-mark" />
     </view>
@@ -22,9 +19,6 @@
     <!-- #endif -->
     <!-- #ifdef MP -->
     <view class="pack-spine-flat">
-      <view class="spine-state">
-        <MarkIcon :name="game.status" :size="24" color="#ffffff" />
-      </view>
       <text class="spine-title">{{ spineLabel }}</text>
     </view>
     <!-- #endif -->
@@ -43,7 +37,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Game, Platform } from '../types/catalog'
-import MarkIcon from './MarkIcon.vue'
 
 const props = withDefaults(
   defineProps<{
