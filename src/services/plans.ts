@@ -1,149 +1,138 @@
-import type { Game, PlayPlan } from '../types/catalog'
-import { findMyGameIndex, getGames, reloadFromStorage, saveGames, setGames } from './game-store'
-import { localMidnight, normalizePlans, normalizeTarget } from './normalize'
-import { calendarDays, explainPlanRange, freshPlans } from './plan-range'
+import type { Game } from '../types/catalog'
+import { api } from './api'
+import type { ApiFailure } from './api'
+import { replaceOwned } from './game-store'
 
 export { explainPlanRange, newerPlanFirst, dateInputText, parseDateInput } from './plan-range'
 
-function planList(game: Game): PlayPlan[] {
-  return game.plans ? [...game.plans] : []
+async function owned(path: string, method: string, body?: unknown) {
+  const game = await api<Game>(method, path, body)
+  replaceOwned(game)
+  return game
 }
 
-function writePlans(index: number, plans: PlayPlan[]): Game | 'failed' {
-  const before = getGames()
-  const nextGame: Game = { ...before[index], plans: normalizePlans(plans) }
-  setGames([...before.slice(0, index), nextGame, ...before.slice(index + 1)])
+function failCode(error: unknown) {
+  return (error as ApiFailure).code || 'failed'
+}
+
+function taskFailure(error: unknown) {
+  const code = failCode(error)
+  if (code === 'conflict') return 'conflict' as const
+  if (code === 'too_many') return 'too_many' as const
+  if (code === 'invalid') return 'invalid' as const
+  if (code === 'missing' || code === 'not_found') return 'missing' as const
+  return 'failed' as const
+}
+
+async function patchPlanTask(planId: string, body: { done?: boolean; text?: string; version?: number }, taskId?: string) {
+  const path = taskId ? `/me/plans/${planId}/tasks/${taskId}` : `/me/plans/${planId}/tasks`
   try {
-    saveGames()
-  } catch {
-    setGames(before)
-    return 'failed'
+    return await owned(path, 'PATCH', body)
+  } catch (error) {
+    return taskFailure(error)
   }
-  return nextGame
 }
 
-function locateGame(gameId: string): number {
-  let index = findMyGameIndex(gameId)
-  if (index < 0) {
-    reloadFromStorage()
-    index = findMyGameIndex(gameId)
+export async function addPlayPlan(gameId: string, at: number, tasks: string[] = []) {
+  try {
+    return await owned(`/me/games/${gameId}/plans`, 'POST', { at, tasks })
+  } catch (error) {
+    const code = failCode(error)
+    if (code === 'duplicate' || code === 'invalid' || code === 'too_many') return code
+    return 'failed' as const
   }
-  return index
 }
 
-let planSerial = 0
-
-function nextPlanId() {
-  planSerial += 1
-  return `p-${Date.now()}-${planSerial}`
+export async function addPlayPlans(gameId: string, startAt: number, endAt: number, tasks: string[] = []) {
+  try {
+    const result = await api<{ game: Game; added: number; skipped: number }>('POST', `/me/games/${gameId}/plans/batch`, { startAt, endAt, tasks })
+    replaceOwned(result.game)
+    return { status: 'saved' as const, added: result.added, skipped: result.skipped }
+  } catch (error) {
+    const code = failCode(error)
+    if (code === 'duplicate') return { status: 'duplicate' as const }
+    if (code === 'invalid') return { status: 'invalid' as const }
+    if (code === 'inverted') return { status: 'inverted' as const }
+    if (code === 'too_long') return { status: 'too-long' as const }
+    if (code === 'too_many') return { status: 'too-many' as const }
+    if (code === 'not_found') return { status: 'missing' as const }
+    return { status: 'failed' as const }
+  }
 }
 
-function planDay(at: number) {
-  if (typeof at !== 'number' || !Number.isFinite(at)) return null
-  const day = localMidnight(at)
-  return Number.isFinite(day) ? day : null
+export async function setPlanPlayed(gameId: string, planId: string, played: boolean, version?: number) {
+  try {
+    return await owned(`/me/plans/${planId}`, 'PATCH', { played, version })
+  } catch (error) {
+    const code = failCode(error)
+    if (code === 'conflict') return 'conflict' as const
+    if (code === 'missing' || code === 'not_found') return 'missing' as const
+    return 'failed' as const
+  }
 }
 
-export function addPlayPlan(
-  gameId: string,
-  at: number,
-  target?: string,
-): Game | 'duplicate' | 'invalid' | 'failed' | undefined {
-  const index = locateGame(gameId)
-  if (index < 0) return undefined
-  const day = planDay(at)
-  if (day == null) return 'invalid'
-  const plans = planList(getGames()[index])
-  if (plans.some((plan) => plan.at === day)) return 'duplicate'
-  return writePlans(index, [{ id: nextPlanId(), at: day, played: false, target: normalizeTarget(target) }, ...plans])
+export async function setPlanTask(gameId: string, planId: string, taskId: string, done: boolean, version?: number) {
+  return patchPlanTask(planId, { done, version }, taskId)
 }
 
-export type PlanBatchResult =
-  | { status: 'saved'; added: number; skipped: number }
-  | { status: 'duplicate' | 'invalid' | 'inverted' | 'too-long' | 'missing' | 'failed' }
-
-export function addPlayPlans(
-  gameId: string,
-  startAt: number,
-  endAt: number,
-  target?: string,
-): PlanBatchResult {
-  const start = planDay(startAt)
-  const end = planDay(endAt)
-  if (start == null || end == null) return { status: 'invalid' }
-  if (end < start) return { status: 'inverted' }
-  const days = calendarDays(start, end)
-  if (days === 'too-long') return { status: 'too-long' }
-  const index = locateGame(gameId)
-  if (index < 0) return { status: 'missing' }
-  const existing = planList(getGames()[index])
-  const taken = new Set(existing.map((plan) => plan.at))
-  const fresh = freshPlans(days, taken, nextPlanId, normalizeTarget(target))
-  if (!fresh.length) return { status: 'duplicate' }
-  const written = writePlans(index, [...fresh, ...existing])
-  if (written === 'failed') return { status: 'failed' }
-  return { status: 'saved', added: fresh.length, skipped: days.length - fresh.length }
+export async function addPlanTask(gameId: string, planId: string, text: string, version: number | undefined, idempotencyKey: string) {
+  try {
+    return await owned(`/me/plans/${planId}/tasks`, 'POST', { text, version, idempotencyKey })
+  } catch (error) {
+    return taskFailure(error)
+  }
 }
 
-export function togglePlayPlan(gameId: string, planId: string): Game | 'failed' | undefined {
-  const index = locateGame(gameId)
-  if (index < 0) return undefined
-  const plans = planList(getGames()[index])
-  if (!plans.some((plan) => plan.id === planId)) return undefined
-  return writePlans(
-    index,
-    plans.map((plan) => (plan.id === planId ? { ...plan, played: !plan.played } : plan)),
-  )
+export async function updatePlanTaskText(gameId: string, planId: string, taskId: string, text: string, version?: number) {
+  return patchPlanTask(planId, { text, version }, taskId)
 }
 
-export function updatePlayPlan(
+export async function removePlanTask(gameId: string, planId: string, taskId: string, version?: number) {
+  try {
+    return await owned(`/me/plans/${planId}/tasks/${taskId}`, 'DELETE', { version })
+  } catch (error) {
+    return taskFailure(error)
+  }
+}
+
+export async function updatePlayPlan(
   gameId: string,
   planId: string,
-  patch: { at?: number; target?: string },
-): Game | 'duplicate' | 'invalid' | 'failed' | 'missing' | undefined {
-  const index = locateGame(gameId)
-  if (index < 0) return undefined
-  const plans = planList(getGames()[index])
-  const current = plans.find((plan) => plan.id === planId)
-  if (!current) return 'missing'
-  const day = patch.at === undefined ? current.at : planDay(patch.at)
-  if (day == null) return 'invalid'
-  if (day !== current.at && plans.some((plan) => plan.id !== planId && plan.at === day)) return 'duplicate'
-  const target = patch.target === undefined ? normalizeTarget(current.target) : normalizeTarget(patch.target)
-  if (day === current.at && target === normalizeTarget(current.target)) return getGames()[index]
-  return writePlans(
-    index,
-    plans.map((plan) => (plan.id === planId ? { ...plan, at: day, target } : plan)),
-  )
+  patch: { at?: number; tasks?: { id?: string; text: string; done?: boolean }[]; version?: number },
+) {
+  try {
+    return await owned(`/me/plans/${planId}`, 'PATCH', patch)
+  } catch (error) {
+    const code = failCode(error)
+    if (code === 'duplicate') return 'duplicate' as const
+    if (code === 'invalid' || code === 'too_many') return 'invalid' as const
+    if (code === 'conflict') return 'conflict' as const
+    if (code === 'missing' || code === 'not_found') return 'missing' as const
+    return 'failed' as const
+  }
 }
 
-export function reschedulePlayPlan(
-  gameId: string,
-  planId: string,
-  at: number,
-): Game | 'duplicate' | 'invalid' | 'failed' | undefined {
-  const result = updatePlayPlan(gameId, planId, { at })
+export async function reschedulePlayPlan(gameId: string, planId: string, at: number, version?: number) {
+  const result = await updatePlayPlan(gameId, planId, { at, version })
   if (result === 'missing') return undefined
   return result
 }
 
-export function removePlayPlan(gameId: string, planId: string): boolean {
-  const index = locateGame(gameId)
-  if (index < 0) return false
-  const plans = planList(getGames()[index])
-  if (!plans.some((plan) => plan.id === planId)) return false
-  return writePlans(
-    index,
-    plans.filter((plan) => plan.id !== planId),
-  ) !== 'failed'
+export async function removePlayPlan(gameId: string, planId: string) {
+  try {
+    await owned(`/me/plans/${planId}`, 'DELETE')
+    return true
+  } catch {
+    return false
+  }
 }
 
-export function restorePlayPlan(gameId: string, plan: PlayPlan): Game | 'duplicate' | 'invalid' | 'failed' | undefined {
-  const index = locateGame(gameId)
-  if (index < 0) return undefined
-  const day = planDay(plan.at)
-  if (day == null || !plan.id) return 'invalid'
-  const plans = planList(getGames()[index])
-  if (plans.some((item) => item.at === day || item.id === plan.id)) return 'duplicate'
-  return writePlans(index, [...plans, { ...plan, at: day }])
+export async function restorePlayPlan(gameId: string, plan: { id: string; at: number; played?: boolean; tasks?: { id?: string; text: string; done?: boolean }[] }) {
+  try {
+    return await owned(`/me/plans/${plan.id}/restore`, 'POST', { userGameId: gameId, at: plan.at, played: plan.played, tasks: plan.tasks ?? [] })
+  } catch (error) {
+    const code = failCode(error)
+    if (code === 'duplicate') return 'duplicate' as const
+    return 'failed' as const
+  }
 }

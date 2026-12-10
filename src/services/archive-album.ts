@@ -15,6 +15,18 @@ export interface ArchiveGroup<T extends ArchiveStamp> {
   games: T[]
 }
 
+export function shanghaiDateText(ms: number): string {
+  if (!Number.isSafeInteger(ms)) return ''
+  const shifted = new Date(ms + 8 * 3600 * 1000)
+  if (Number.isNaN(shifted.getTime())) return ''
+  return `${shifted.getUTCFullYear()}年${shifted.getUTCMonth() + 1}月${shifted.getUTCDate()}日`
+}
+
+export function sealDateText(shelfAt: number, now = Date.now()): string {
+  if (archiveYear(shelfAt, now) == null) return '封盘日期未知'
+  return shanghaiDateText(shelfAt)
+}
+
 export function archiveYear(shelfAt: number, now: number): number | null {
   if (!Number.isSafeInteger(shelfAt) || !Number.isSafeInteger(now)) return null
   if (shelfAt < ARCHIVE_TIME_MIN || shelfAt > now) return null
@@ -46,4 +58,15 @@ export function groupArchive<T extends ArchiveStamp>(games: T[], now = Date.now(
     groups.push({ key: 'unknown', title: '归档年份未知', count: list.length, games: list })
   }
   return groups
+}
+
+/** 相册卡片摘要。notes 为 null 表示手账条数还没读到，不能当成 0。 */
+export function albumStoryLine(days: number, notes: number | null, goals: number, phase: 'loading' | 'ok' | 'failed'): string {
+  if (phase === 'loading') return '正在读取手账'
+  if (phase !== 'ok' || notes == null) {
+    return goals > 0 ? `达成目标 ${goals} · 手账数量暂未读取` : '手账数量暂未读取'
+  }
+  if (days === 0 && notes === 0 && goals === 0) return '尚未留下记录'
+  if (days === 0 && notes === 0) return `已达成 ${goals} 项目标`
+  return `已游玩 ${days} 天 · ${notes} 条手账`
 }

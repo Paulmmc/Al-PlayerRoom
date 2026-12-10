@@ -11,26 +11,17 @@
         </view>
         <text class="title" :style="{ color }">{{ title }}</text>
         <view class="side right">
-          <view class="look" :style="{ color }" aria-label="外观" @click.stop="openLook">
+          <view class="look" :style="{ color }" aria-label="设置" @click.stop="openSettings">
             <!-- #ifndef MP -->
             <svg class="palette" viewBox="0 0 24 24" aria-hidden="true">
               <path
                 fill="currentColor"
-                fill-rule="evenodd"
-                d="M12 3.1a8.9 8.9 0 1 0 4.9 16.3c.5-.3.8-.9.8-1.5 0-.9-.7-1.6-1.6-1.6h-1.5a1.35 1.35 0 0 1 0-2.7h.8A3.5 3.5 0 0 0 19.8 10 8.9 8.9 0 0 0 12 3.1zM9.1 16.2a1.45 1.45 0 1 0 0-2.9 1.45 1.45 0 0 0 0 2.9z"
+                d="M19.4 13.5a7.7 7.7 0 0 0 .1-1.5 7.7 7.7 0 0 0-.1-1.5l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-2.6-1.5l-.4-2.6h-4l-.4 2.6a7.4 7.4 0 0 0-2.6 1.5l-2.4-1-2 3.4 2 1.6a7.7 7.7 0 0 0-.1 1.5 7.7 7.7 0 0 0 .1 1.5l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 2.6 1.5l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 2.6-1.5l2.4 1 2-3.4-2-1.6zM12 15.5A3.5 3.5 0 1 1 12 8a3.5 3.5 0 0 1 0 7.5z"
               />
-              <circle cx="8.3" cy="9.1" r="1.25" fill="#E60012" />
-              <circle cx="12.1" cy="7.2" r="1.25" fill="#0070E0" />
-              <circle cx="15.5" cy="9.5" r="1.25" fill="#66C0F4" />
             </svg>
             <!-- #endif -->
             <!-- #ifdef MP -->
-            <view class="mp-palette">
-              <view class="dot dot-a" />
-              <view class="dot dot-b" />
-              <view class="dot dot-c" />
-              <view class="hole" />
-            </view>
+            <text class="gear-label">设置</text>
             <!-- #endif -->
           </view>
         </view>
@@ -58,14 +49,12 @@
         >{{ item.label }}</text>
       </view>
     </view>
-    <AppearanceSheet />
   </view>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
-import { appearanceTheme, appearanceOpen, closeAppearance, openAppearance } from '../services/appearance'
-import AppearanceSheet from './AppearanceSheet.vue'
+import { appearanceTheme, closeAppearance } from '../services/appearance'
 import { goRootPage } from '../services/root-transition'
 import type { RootPage } from '../services/root-transition'
 
@@ -91,10 +80,8 @@ try {
 
 const items = [
   { key: 'home' as const, label: '游戏库', url: '/pages/home/index' },
-  { key: 'shelf' as const, label: '归档室', url: '/pages/shelf/index' },
   { key: 'schedule' as const, label: '排期', url: '/pages/schedule/index' },
   { key: 'journal' as const, label: '手账', url: '/pages/journal/index' },
-  { key: 'profile' as const, label: '我的', url: '/pages/player/profile' },
 ]
 
 function toggle() {
@@ -123,9 +110,9 @@ function close() {
   }, 200)
 }
 
-function openLook() {
+function openSettings() {
   close()
-  openAppearance()
+  uni.navigateTo({ url: '/pages/player/profile' })
 }
 
 function go(item: (typeof items)[number]) {
@@ -186,6 +173,7 @@ function go(item: (typeof items)[number]) {
   justify-content: center;
 }
 .palette { width: 22px; height: 22px; display: block; }
+.gear-label { font-size: 14px; }
 .mp-palette {
   position: relative;
   width: 22px;

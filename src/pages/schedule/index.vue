@@ -12,7 +12,7 @@
           </template>
           <picker v-else class="jump" mode="date" :value="dateInputText(today)" @change="jumpDate($event.detail.value)"><view>▦ 跳到日期</view></picker>
           <button class="today" @click="goToday">今天</button>
-          <button class="today" @click="openYear">全年</button>
+          <button class="today" @click="openYear">全年概览</button>
         </view>
         <view v-if="view === 'week'" class="week">
           <view v-for="day in weekDays" :key="day" class="week-day" :class="{ selected: day === selectedDay }" @click="selectDay(day)">
@@ -22,6 +22,7 @@
           </view>
         </view>
         <SlidePick :options="filters" :value="filter" v-bind="pickColors" @pick="setFilter" />
+        <text class="load-summary">今天待玩 {{ loadSummary.todayOpen }} 条 · 未来待玩 {{ loadSummary.futureOpen }} 条</text>
       </view>
       <scroll-view class="list" scroll-y :scroll-top="scrollTop" :scroll-into-view="scrollTarget" @scroll="onScroll">
         <view class="list-content">
@@ -116,6 +117,7 @@ import { isStoredGame } from '../../composables/usePlanRangeForm';
 import { useRootPageMotion } from '../../composables/useRootPageMotion';
 import { addPlanTask, dateInputText, listMyGames, localMidnight, newerPlanFirst, parseDateInput, reloadFromStorage, removePlanTask, removePlayPlan, reschedulePlayPlan, restorePlayPlan, setPlanPlayed, setPlanTask, updatePlanTaskText } from '../../services/catalog';
 import { appearanceTheme } from '../../services/appearance';
+import { scheduleLoadSummary } from '../../services/play-summary';
 import { consumeWeekDay } from '../../services/schedule-intent';
 import type { Game, PlanTask, PlayPlan } from '../../types/catalog';
 type Composer = { text: string; key: string; saving: boolean };
@@ -149,6 +151,7 @@ const weekdays = ['一', '二', '三', '四', '五', '六', '日'];
 const view = ref<View>('week');
 const filter = ref('all');
 const today = ref(localMidnight());
+const loadSummary = computed(() => scheduleLoadSummary(library.value, Date.now()));
 const selectedDay = ref(today.value);
 const library = ref<Game[]>([]);
 const futureLimit = ref(14);
@@ -724,6 +727,13 @@ button::after {
   font-size: 44rpx;
   color: var(--text);
   padding: 0 12rpx;
+}
+
+.load-summary {
+  display: block;
+  margin: 8rpx 0 12rpx;
+  color: var(--muted);
+  font-size: 24rpx;
 }
 
 .today {

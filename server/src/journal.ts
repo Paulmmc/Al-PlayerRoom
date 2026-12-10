@@ -244,6 +244,17 @@ function writeCursor(row: { entry_date: string; created_at: Date | string; id: s
   })).toString('base64url')
 }
 
+export async function journalCount(userGameId: string) {
+  const result = await pool.query(
+    `SELECT COUNT(*)::int AS entries
+     FROM journal_entries e
+     JOIN user_games ug ON ug.id = e.user_game_id AND ug.user_id = $1 AND ug.removed_at IS NULL
+     WHERE ug.id = $2`,
+    [USER, userGameId],
+  )
+  return { entries: result.rows[0]?.entries ?? 0 }
+}
+
 export async function listJournals(query: {
   userGameId?: string
   month?: string

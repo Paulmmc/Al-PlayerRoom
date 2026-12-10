@@ -1,4 +1,5 @@
 import type { Game, Platform } from '../types/catalog'
+import { shanghaiToday } from './journal-date'
 
 export const SHELF_LIMIT = 8
 
@@ -141,10 +142,36 @@ export function platformSummary(games: Game[], platform: Platform, today: number
   }
 }
 
-export function gamePlayLine(game: Game): string {
+export function playedDayCount(game: Game): number {
   const days = new Set<number>()
+  for (const plan of game.plans ?? []) if (plan.played) days.add(plan.at)
+  return days.size
+}
+
+export function earliestPlayedAt(game: Game): number | null {
+  let earliest: number | null = null
   for (const plan of game.plans ?? []) {
-    if (plan.played) days.add(plan.at)
+    if (!plan.played) continue
+    if (earliest == null || plan.at < earliest) earliest = plan.at
   }
-  return `达成 ${doneGoalCount(game)} · ${days.size} 天`
+  return earliest
+}
+
+export function scheduleLoadSummary(games: Game[], now = Date.now()) {
+  const today = shanghaiToday(now)
+  let todayOpen = 0
+  let futureOpen = 0
+  for (const game of games) {
+    for (const plan of game.plans ?? []) {
+      if (plan.played) continue
+      const day = shanghaiToday(plan.at)
+      if (day === today) todayOpen += 1
+      else if (day > today) futureOpen += 1
+    }
+  }
+  return { todayOpen, futureOpen }
+}
+
+export function gamePlayLine(game: Game): string {
+  return `达成 ${doneGoalCount(game)} · ${playedDayCount(game)} 天`
 }

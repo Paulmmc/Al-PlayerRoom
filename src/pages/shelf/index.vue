@@ -1,7 +1,7 @@
 <template>
   <view class="screen" :style="screenStyle">
-    <NavMenu title="归档室" current="shelf" />
-    <view class="page" :class="motionClass">
+    <SubNav title="封盘回忆" />
+    <view class="page">
       <SlidePick
         :options="platformOptions"
         :value="platform"
@@ -19,9 +19,9 @@
         <text v-if="stale" class="stale" :style="{ color: theme.accent }">未能刷新，以下为上次读取的内容</text>
         <text v-if="stale" class="retry" :style="{ color: theme.accent }" @click="refresh">重试</text>
         <view class="head">
-          <text class="collect" :style="{ color: theme.text }">我的游戏收藏</text>
-          <text class="total" :style="{ color: theme.muted }">已归档 {{ games.length }} 款</text>
-          <text class="hint" :style="{ color: theme.muted }">按最近封盘的年份整理</text>
+          <text class="collect" :style="{ color: theme.text }">走过的游戏</text>
+          <text class="total" :style="{ color: theme.muted }">已收录 {{ games.length }} 款</text>
+          <text class="hint" :style="{ color: theme.muted }">按最近封盘年份整理</text>
         </view>
         <view v-if="groups.length">
           <view v-for="group in groups" :key="group.key" class="year-block">
@@ -31,7 +31,7 @@
               <text class="year-count" :style="{ color: theme.muted }">{{ group.count }} 款</text>
             </view>
             <view class="cards">
-              <view v-for="game in group.games" :key="game.id" class="card" @click="openGame(game.id)">
+              <view v-for="game in group.games" :key="game.id" class="card" @click="openMemory(game.id)">
                 <view class="frame" :style="{ background: theme.cardBg }">
                   <image
                     v-if="game.coverImage && !failed[game.id]"
@@ -46,7 +46,13 @@
                   </view>
                 </view>
                 <text class="title" :style="{ color: theme.text }">{{ game.title }}</text>
-                <text class="goals" :style="{ color: theme.muted }">达成目标 {{ goals(game) }}</text>
+                <text class="goals" :style="{ color: theme.muted }">{{ storyLine(game) }}</text>
+                <text
+                  v-if="countPhase(game.id) === 'failed'"
+                  class="retry card-retry"
+                  :style="{ color: theme.accent }"
+                  @click.stop="retryCount(game.id)"
+                >重试</text>
               </view>
             </view>
           </view>
@@ -64,12 +70,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
-import NavMenu from '../../components/NavMenu.vue'
+import SubNav from '../../components/SubNav.vue'
 import SlidePick from '../../components/SlidePick.vue'
-import { useRootPageMotion } from '../../composables/useRootPageMotion'
 import { appearanceTheme } from '../../services/appearance'
-import { groupArchive } from '../../services/archive-album'
+import { albumStoryLine, groupArchive } from '../../services/archive-album'
 import {
+  journalCount,
   libraryError,
   listMyGames,
   listShelfGames,
@@ -78,11 +84,9 @@ import {
   reloadFromStorage,
 } from '../../services/catalog'
 import { libraryPlatform, setLibraryPlatform } from '../../services/library-theme'
-import { doneGoalCount } from '../../services/play-summary'
-import { goRootPage } from '../../services/root-transition'
+import { doneGoalCount, playedDayCount } from '../../services/play-summary'
 import type { Game, Platform } from '../../types/catalog'
 
-const { motionClass } = useRootPageMotion()
 const theme = appearanceTheme
 const screenStyle = computed(() => ({
   background: theme.value.pageBg,
@@ -109,13 +113,49 @@ const groups = computed(() => groupArchive(games.value))
 const sealedElsewhere = computed(() =>
   listMyGames().some((game) => game.onShelf && game.platform !== platform.value),
 )
-const emptyTitle = computed(() => (sealedElsewhere.value ? '这个平台还没有归档的游戏' : '还没有归档的游戏'))
+const emptyTitle = computed(() => (sealedElsewhere.value ? '这个平台还没有封盘回忆' : '还没有封盘回忆'))
 const emptyHint = computed(() =>
-  sealedElsewhere.value ? '换一个平台可以看见已经封盘的游戏' : '在游戏详情中封盘后，会出现在这里',
+  sealedElsewhere.value ? '换一个平台可以看见已经封盘的游戏' : '游戏封盘后，可在这里回看经历',
 )
+const counts = ref<Record<string, { phase: 'loading' | 'ok' | 'failed'; value: number | null; ticket: number }>>({})
 
-function goals(game: Game) {
-  return doneGoalCount(game)
+function countPhase(id: string) {
+  return counts.value[id]?.phase ?? 'loading'
+}
+
+function storyLine(game: Game) {
+  const slot = counts.value[game.id]
+  return albumStoryLine(playedDayCount(game), slot?.value ?? null, doneGoalCount(game), slot?.phase ?? 'loading')
+}
+
+function requestCount(id: string) {
+  const prev = counts.value[id]
+  const ticket = (prev?.ticket ?? 0) + 1
+  counts.value = {
+    ...counts.value,
+    [id]: {
+      phase: prev?.phase === 'ok' ? 'ok' : 'loading',
+      value: prev?.phase === 'ok' ? prev.value : null,
+      ticket,
+    },
+  }
+  journalCount(id)
+    .then((result) => {
+      const current = counts.value[id]
+      if (!current || current.ticket !== ticket) return
+      counts.value = { ...counts.value, [id]: { phase: 'ok', value: result.entries, ticket } }
+    })
+    .catch(() => {
+      const current = counts.value[id]
+      if (!current || current.ticket !== ticket) return
+      counts.value = { ...counts.value, [id]: { phase: 'failed', value: null, ticket } }
+    })
+}
+
+function retryCount(id: string) {
+  const slot = counts.value[id]
+  if (slot?.phase === 'loading') return
+  requestCount(id)
 }
 
 function markFailed(id: string) {
@@ -124,6 +164,7 @@ function markFailed(id: string) {
 
 function loadShelf() {
   games.value = listShelfGames(platform.value)
+  for (const id of games.value.map((game) => game.id)) requestCount(id)
 }
 
 async function refresh() {
@@ -150,12 +191,14 @@ function pickPlatform(value: string) {
   if (ready.value) loadShelf()
 }
 
-function openGame(id: string) {
-  uni.navigateTo({ url: `/pages/game/detail?id=${id}` })
+function openMemory(id: string) {
+  uni.navigateTo({ url: `/pages/game/memory?id=${id}` })
 }
 
 function openLibrary() {
-  goRootPage('shelf', 'home', '/pages/home/index')
+  const pages = getCurrentPages()
+  if (pages.length > 1) uni.navigateBack()
+  else uni.reLaunch({ url: '/pages/home/index' })
 }
 
 onShow(() => {
@@ -174,6 +217,7 @@ onShow(() => {
 .error, .stale, .empty, .hint, .retry { display: block; }
 .error, .stale { margin-top: 28rpx; font-size: 26rpx; line-height: 1.4; text-align: center; }
 .retry { margin-top: 16rpx; font-size: 28rpx; font-weight: 700; text-align: center; }
+.card-retry { text-align: left; margin-top: 8rpx; }
 .empty { font-size: 32rpx; font-weight: 700; }
 .hint { margin-top: 12rpx; font-size: 24rpx; line-height: 1.4; }
 .head { margin-top: 32rpx; }

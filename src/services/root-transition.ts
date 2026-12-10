@@ -1,12 +1,10 @@
-export type RootPage = 'home' | 'shelf' | 'schedule' | 'journal' | 'profile'
+export type RootPage = 'home' | 'schedule' | 'journal'
 export type RootMotion = 'forward' | 'back' | 'fade'
 
 const order: Record<RootPage, number> = {
   home: 0,
-  shelf: 1,
-  schedule: 2,
-  journal: 3,
-  profile: 4,
+  schedule: 1,
+  journal: 2,
 }
 
 let enterMotion: RootMotion = 'fade'

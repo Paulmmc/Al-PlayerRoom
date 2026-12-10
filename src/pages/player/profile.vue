@@ -1,24 +1,24 @@
 <template>
   <view class="screen" :style="screenStyle">
-  <NavMenu :title="player?.name || '我的'" current="profile" />
-  <view v-if="player" class="page" :class="motionClass">
+  <SubNav title="设置" />
+  <view v-if="player" class="page">
     <view class="header">
       <view class="avatar" :style="{ backgroundColor: theme.accent }">
         <text class="avatar-text">{{ player.initial }}</text>
       </view>
       <text class="name">{{ player.name }}</text>
       <text class="bio">{{ player.bio }}</text>
-      <text class="count">游戏库 · {{ totalCount }} 款</text>
       <view class="appearance-row" @click="openAppearance">
         <text>外观</text>
         <text>{{ appearanceTheme.name }}　›</text>
       </view>
     </view>
   </view>
-  <view v-else class="page empty" :class="motionClass">
+  <view v-else class="page empty">
     <text class="empty-text">玩家不存在</text>
   </view>
   </view>
+  <AppearanceSheet />
 </template>
 
 <script setup lang="ts">
@@ -28,16 +28,12 @@ import {
   CURRENT_PLAYER_ID,
   getMe,
   getPlayer,
-  listMyGames,
   reloadFromStorage,
 } from '../../services/catalog'
 import type { Player } from '../../types/catalog'
-import NavMenu from '../../components/NavMenu.vue'
-import { libraryPlatform } from '../../services/library-theme'
+import SubNav from '../../components/SubNav.vue'
+import AppearanceSheet from '../../components/AppearanceSheet.vue'
 import { appearanceTheme, openAppearance } from '../../services/appearance'
-import { useRootPageMotion } from '../../composables/useRootPageMotion'
-
-const { motionClass } = useRootPageMotion()
 const player = ref<Player | undefined>()
 const theme = appearanceTheme
 const screenStyle = computed(() => ({
@@ -51,13 +47,10 @@ const screenStyle = computed(() => ({
   '--on-accent': theme.value.tabActiveText,
   '--line': theme.value.tabBg,
 }))
-const totalCount = ref(0)
-
 async function refresh(id: string) {
   await reloadFromStorage()
   const resolvedId = id || CURRENT_PLAYER_ID
   player.value = getPlayer(resolvedId) ?? getMe()
-  totalCount.value = listMyGames().length
 }
 
 let pageId = CURRENT_PLAYER_ID
@@ -131,6 +124,7 @@ onShow(() => {
   padding: 22rpx 8rpx;
   display: flex;
   justify-content: space-between;
+  color: var(--text);
   font-size: 28rpx;
 }
 

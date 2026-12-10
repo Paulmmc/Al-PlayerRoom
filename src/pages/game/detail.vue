@@ -34,19 +34,16 @@
         </text>
       </view>
       <text class="summary" :style="{ color: theme.muted }">{{ game.summary }}</text>
-      <view class="menus">
-        <SlidePick
-          :options="shelfOptions"
-          :value="game.onShelf ? 'on' : 'off'"
-          :track="segTrack"
-          :thumb="theme.tabActiveBg"
-          :active="theme.tabActiveText"
-          :muted="theme.muted"
-          :accent="theme.accent"
-          @pick="setShelf"
-        />
+      <text class="play-line" :style="{ color: theme.text }">达成目标 {{ goalCount }} · 已游玩 {{ dayCount }} 天</text>
+      <view class="quick">
+        <text class="plan-entry" :style="{ color: theme.accent }" @click="openPlan">安排游玩</text>
+        <text class="plan-entry" :style="{ color: theme.accent }" @click="writeJournal">记一笔</text>
       </view>
-      <text class="plan-entry" :style="{ color: theme.accent }" @click="openPlan">安排游玩</text>
+      <view class="archive-row">
+        <text :style="{ color: theme.text }">{{ game.onShelf ? '已归档' : '未归档' }}</text>
+        <text class="archive-note" :style="{ color: theme.muted }">把这段冒险收进回忆，记录会保留</text>
+        <text class="plan-entry" :style="{ color: theme.accent }" @click="toggleShelf">{{ game.onShelf ? '开封继续玩' : '封盘，留作回忆' }}</text>
+      </view>
       <view class="note-box">
         <input
           class="note-input"
@@ -65,7 +62,7 @@
     <view class="journal fade-in-late">
       <view class="journal-head">
         <text class="section-label" :style="{ color: theme.text }">手账</text>
-        <text class="journal-add" :style="{ color: theme.accent }" @click="writeJournal">记一笔</text>
+        <text class="journal-add" :style="{ color: theme.muted }">最近记录</text>
       </view>
       <text v-if="!recentJournal.length" class="journal-empty" :style="{ color: theme.muted }">还没有记录</text>
       <JournalCard
@@ -79,14 +76,7 @@
       <text v-if="recentJournal.length" class="journal-more" :style="{ color: theme.accent }" @click="allJournal">查看全部手账</text>
     </view>
 
-    <button
-      class="edit-btn"
-      :style="{ background: theme.accent, color: theme.tabActiveText }"
-      @click="goEdit"
-    >
-      编辑
-    </button>
-    <button class="delete-btn" @click="confirmDelete">从游戏库删除</button>
+    <button class="delete-btn" @click="confirmDelete">从游戏库移除</button>
   </view>
   <view v-else class="page empty" :style="{ background: theme.pageBg }">
     <text class="empty-text">游戏不存在</text>
@@ -114,8 +104,7 @@ import {
 } from '../../services/catalog'
 import { appearanceTheme } from '../../services/appearance'
 import { libraryPlatform, applyLibraryNav } from '../../services/library-theme'
-import SlidePick from '../../components/SlidePick.vue'
-import type { ChoiceOption } from '../../components/choice-menus'
+import { doneGoalCount, playedDayCount } from '../../services/play-summary'
 import { journalState, openJournalMenu } from '../../services/journal-state'
 import { shanghaiToday } from '../../services/journal-date'
 import type { Game, JournalEntry, JournalRecord } from '../../types/catalog'
@@ -124,13 +113,9 @@ const gameId = ref('')
 const game = ref<Game | undefined>()
 const note = ref('')
 const planOpen = ref(false)
-const shelfOptions: ChoiceOption[] = [
-  { value: 'on', label: '封盘', icon: 'shelfUp' },
-  { value: 'off', label: '开封', icon: 'shelfDown' },
-]
-const segTrack = computed(() => theme.value.tabBg)
-
 const theme = appearanceTheme
+const goalCount = computed(() => (game.value ? doneGoalCount(game.value) : 0))
+const dayCount = computed(() => (game.value ? playedDayCount(game.value) : 0))
 
 const platformText = computed(() =>
   game.value ? platformLabel(game.value.platform) : '',
@@ -285,20 +270,24 @@ onBackPress(() => {
   return true
 })
 
-async function setShelf(next: string) {
+async function toggleShelf() {
   if (!game.value) return
-  const on = next === 'on'
-  if (game.value.onShelf === on) return
+  const on = !game.value.onShelf
   const updated = await setOnShelf(game.value.id, on)
-  if (on && !updated) {
-    uni.showToast({ title: '封盘失败', icon: 'none' })
-    return
-  }
   if (!updated) {
-    uni.showToast({ title: '开封失败', icon: 'none' })
+    uni.showToast({ title: on ? '封盘失败' : '开封失败', icon: 'none' })
     return
   }
   game.value = updated
+  if (!on) return
+  uni.showModal({
+    title: '已收进封盘回忆',
+    confirmText: '去回看',
+    cancelText: '留在这里',
+    success: (result) => {
+      if (result.confirm) uni.navigateTo({ url: '/pages/shelf/index' })
+    },
+  })
 }
 async function saveNote() {
   if (!game.value) return
@@ -311,11 +300,6 @@ async function saveNote() {
     return
   }
   game.value = updated
-}
-
-function goEdit() {
-  if (!gameId.value) return
-  uni.navigateTo({ url: `/pages/game/edit?id=${gameId.value}` })
 }
 
 function confirmDelete() {
@@ -473,6 +457,20 @@ function confirmDelete() {
   margin-top: 16rpx;
   font-size: 28rpx;
   font-weight: 700;
+}
+
+.archive-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-top: 8rpx;
+}
+
+.archive-note {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  line-height: 1.5;
 }
 
 

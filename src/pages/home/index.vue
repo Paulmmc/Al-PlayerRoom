@@ -2,11 +2,6 @@
   <view class="screen">
   <NavMenu title="游戏库" current="home" />
   <view class="page" :class="motionClass" :style="pageStyle">
-    <view class="hero">
-      <text class="hero-title" :style="{ color: theme.text }">{{ profile.name }}</text>
-      <text class="hero-sub" :style="{ color: theme.muted }">{{ profile.tagline }}</text>
-    </view>
-
     <view
       ref="platformSegEl"
       class="seg seg-wide"
@@ -31,31 +26,38 @@
       </view>
     </view>
 
-    <view class="totals">
-      <view class="totals-row">
-        <view class="total">
-          <text class="total-num" :style="{ color: theme.text }">{{ summary.games }}</text>
-          <text class="total-name" :style="{ color: theme.muted }">游戏</text>
-        </view>
-        <view class="total">
-          <text class="total-num" :style="{ color: theme.text }">{{ summary.onShelf }}</text>
-          <text class="total-name" :style="{ color: theme.muted }">已归档</text>
-        </view>
-        <view class="total">
-          <text class="total-num" :style="{ color: theme.text }">{{ summary.waiting }}</text>
-          <text class="total-name" :style="{ color: theme.muted }">待玩</text>
-        </view>
+    <text v-if="!ready && loadError" class="summary-line" :style="{ color: theme.accent }">{{ loadError }}</text>
+    <text v-if="!ready && loadError" class="retry" :style="{ color: theme.accent }" @click="refresh">重试</text>
+    <text v-else-if="!ready" class="summary-line" :style="{ color: theme.muted }">正在读取游戏库</text>
+    <template v-else>
+      <text v-if="stale" class="stale" :style="{ color: theme.accent }">未能刷新，以下为上次读取的内容</text>
+      <text v-if="stale" class="retry" :style="{ color: theme.accent }" @click="refresh">重试</text>
+      <text class="summary-line" :style="{ color: theme.text }">{{ summaryLine }}</text>
+    </template>
+    <view class="memory-entry" :style="{ background: theme.cardBg }" @click="openMemory">
+      <view class="memory-copy">
+        <text class="memory-title" :style="{ color: theme.text }">封盘回忆</text>
+        <text class="memory-sub" :style="{ color: theme.muted }">{{ memoryHint }}</text>
       </view>
-      <view class="totals-row">
-        <view class="total">
-          <text class="total-num" :style="{ color: theme.text }">{{ summary.goals }}</text>
-          <text class="total-name" :style="{ color: theme.muted }">达成目标</text>
-        </view>
-        <view class="total">
-          <text class="total-num" :style="{ color: theme.text }">{{ summary.days }}</text>
-          <text class="total-name" :style="{ color: theme.muted }">游玩天数</text>
-        </view>
-      </view>
+      <text class="memory-arrow" :style="{ color: theme.muted }">›</text>
+    </view>
+    <input
+      class="search"
+      type="text"
+      v-model="keyword"
+      placeholder="搜索我的游戏"
+      placeholder-class="search-placeholder"
+      confirm-type="search"
+      :style="{ color: theme.text, background: theme.cardBg }"
+    />
+    <view class="filters">
+      <text
+        v-for="item in filters"
+        :key="item.value"
+        class="filter"
+        :style="filterStyle(item.value)"
+        @click="shelfFilter = item.value"
+      >{{ item.label }}</text>
     </view>
 
     <view class="block">
@@ -83,7 +85,7 @@
           </view>
         </view>
       </view>
-      <view class="library">
+      <view v-if="ready" class="library">
         <view v-if="listedGames.length && viewMode === 'icons'" class="icon-grid">
           <view v-for="game in listedGames" :key="game.id" class="icon-item">
             <view class="icon-cover-wrap">
@@ -116,7 +118,7 @@
               {{ game.title }}
             </text>
             <text class="icon-stat" :style="{ color: theme.muted }" @click="goGame(game.id)">
-              {{ playLine(game) }}
+              {{ shelfLabel(game) }}
             </text>
           </view>
         </view>
@@ -150,7 +152,7 @@
             <!-- #endif -->
             <view class="plain-mid" @click="goGame(game.id)">
               <text class="plain-name" :style="{ color: theme.text }">{{ game.title }}</text>
-              <text class="plain-stat" :style="{ color: theme.muted }">{{ playLine(game) }}</text>
+              <text class="plain-stat" :style="{ color: theme.muted }">{{ shelfLabel(game) }}</text>
             </view>
             <view class="plain-icons" @click="goGame(game.id)">
               <MarkIcon
@@ -201,15 +203,13 @@ import MarkIcon from '../../components/MarkIcon.vue'
 import {
   gameCover,
   listMyGamesByPlatform,
-  localMidnight,
   PLATFORM_LABELS,
   PLATFORMS,
+  libraryError,
   reloadFromStorage,
 } from '../../services/catalog'
 import { appearanceTheme } from '../../services/appearance'
-import { getPlatformProfile } from '../../theme/store'
 import { libraryPlatform, setLibraryPlatform } from '../../services/library-theme'
-import { gamePlayLine, platformSummary } from '../../services/play-summary'
 import { useRootPageMotion } from '../../composables/useRootPageMotion'
 import type { Game, Platform } from '../../types/catalog'
 
@@ -217,10 +217,36 @@ const { motionClass } = useRootPageMotion()
 const platforms = PLATFORMS
 const labels = PLATFORM_LABELS
 const platform = libraryPlatform
-const listedGames = ref<Game[]>([])
-const today = ref(localMidnight())
-const summary = computed(() => platformSummary(listedGames.value, platform.value, today.value))
-const platformTotal = ref(0)
+const owned = ref<Game[]>([])
+const ready = ref(false)
+const stale = ref(false)
+const loadError = ref('')
+let viewTicket = 0
+const keyword = ref('')
+const shelfFilter = ref<'all' | 'open' | 'sealed'>('all')
+const filters = [
+  { value: 'all' as const, label: '全部' },
+  { value: 'open' as const, label: '未归档' },
+  { value: 'sealed' as const, label: '已归档' },
+]
+const listedGames = computed(() => {
+  const word = keyword.value.trim().toLowerCase()
+  return owned.value.filter((game) => {
+    if (shelfFilter.value === 'sealed' && !game.onShelf) return false
+    if (shelfFilter.value === 'open' && game.onShelf) return false
+    if (word && !game.title.toLowerCase().includes(word)) return false
+    return true
+  })
+})
+const summaryLine = computed(() => {
+  const archived = owned.value.filter((game) => game.onShelf).length
+  return `共 ${owned.value.length} 款 · 已归档 ${archived} 款`
+})
+const memoryHint = computed(() => {
+  const archived = owned.value.filter((game) => game.onShelf).length
+  return archived ? `已收录 ${archived} 款游戏` : '封盘后，在这里回看经历'
+})
+const platformTotal = computed(() => owned.value.length)
 const fabPressed = ref(false)
 const viewMode = ref<'icons' | 'list'>('list')
 
@@ -232,15 +258,17 @@ const grownSeg = ref<SegId | null>(null)
 const segFloat = ref<Partial<Record<SegId, number>>>({})
 
 const theme = appearanceTheme
-const profile = computed(() => getPlatformProfile(platform.value))
-
 const pageStyle = computed(() => ({
   background: theme.value.pageBg,
 }))
 
 const fabTextColor = computed(() => theme.value.tabActiveText)
 
-const listEmptyText = computed(() => '该平台暂无游戏')
+const listEmptyText = computed(() => {
+  if (!owned.value.length) return '该平台暂无游戏'
+  if (keyword.value.trim()) return '没有找到匹配的游戏'
+  return '当前筛选下没有游戏'
+})
 
 const segTheme = computed(() => ({ track: theme.value.tabBg, thumb: theme.value.tabActiveBg }))
 
@@ -334,21 +362,46 @@ function segTextStyle(mode: 'icons' | 'list') {
   }
 }
 
-function playLine(game: Game) {
-  return gamePlayLine(game)
+function shelfLabel(game: Game) {
+  return game.onShelf ? '已归档' : '未归档'
+}
+
+function filterStyle(value: 'all' | 'open' | 'sealed') {
+  const on = shelfFilter.value === value
+  return {
+    color: on ? theme.value.tabActiveText : theme.value.muted,
+    background: on ? theme.value.tabActiveBg : theme.value.cardBg,
+  }
+}
+
+function openMemory() {
+  uni.navigateTo({ url: '/pages/shelf/index' })
 }
 
 async function refresh() {
-  today.value = localMidnight()
-  await reloadFromStorage()
-  const all = listMyGamesByPlatform(platform.value)
-  platformTotal.value = all.length
-  listedGames.value = all
+  const seq = ++viewTicket
+  const ok = await reloadFromStorage()
+  if (seq !== viewTicket) return
+  const current = listMyGamesByPlatform(platform.value)
+  if (!ok) {
+    if (!ready.value) {
+      loadError.value = libraryError() || '游戏库暂时没有连上'
+      return
+    }
+    stale.value = true
+    owned.value = current
+    return
+  }
+  ready.value = true
+  stale.value = false
+  loadError.value = ''
+  owned.value = current
 }
 
 function selectPlatform(item: Platform) {
   if (platform.value === item) return
   setLibraryPlatform(item)
+  if (ready.value) owned.value = listMyGamesByPlatform(item)
   refresh()
 }
 
@@ -599,6 +652,31 @@ function goAdd() {
   padding: 32rpx 28rpx calc(180rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
 }
+.summary-line { display: block; margin: 8rpx 0 20rpx; font-size: 30rpx; font-weight: 700; }
+.stale { display: block; margin: 8rpx 0 8rpx; font-size: 24rpx; line-height: 1.4; }
+.retry { display: block; margin: 0 0 12rpx; font-size: 28rpx; font-weight: 700; }
+.memory-entry {
+  display: flex;
+  align-items: center;
+  margin-bottom: 20rpx;
+  padding: 20rpx 24rpx;
+  border-radius: 20rpx;
+}
+.memory-copy { flex: 1; min-width: 0; }
+.memory-title { display: block; font-size: 28rpx; font-weight: 700; }
+.memory-sub { display: block; margin-top: 6rpx; font-size: 24rpx; }
+.memory-arrow { font-size: 36rpx; margin-left: 12rpx; }
+.search {
+  width: 100%;
+  height: 72rpx;
+  margin-bottom: 16rpx;
+  padding: 0 20rpx;
+  border-radius: 16rpx;
+  font-size: 28rpx;
+  box-sizing: border-box;
+}
+.filters { display: flex; gap: 12rpx; margin-bottom: 24rpx; }
+.filter { padding: 10rpx 22rpx; border-radius: 999rpx; font-size: 24rpx; }
 
 .hero {
   margin-bottom: 24rpx;

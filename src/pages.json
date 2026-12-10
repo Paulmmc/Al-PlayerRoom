@@ -43,6 +43,12 @@
       }
     },
     {
+      "path": "pages/game/memory",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
       "path": "pages/game/detail",
       "style": {
         "navigationBarTitleText": "游戏详情"

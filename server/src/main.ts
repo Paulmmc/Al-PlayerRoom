@@ -116,6 +116,11 @@ class ApiController {
     return library.restorePlan(body.userGameId, { id, ...body })
   }
 
+  @Get('me/games/:id/journal-count')
+  journalCount(@Param('id') id: string) {
+    return journal.journalCount(id)
+  }
+
   @Get('me/journals/stats')
   journalStats(@Query('monthCursor') monthCursor?: string) {
     return journal.journalStats(monthCursor)
