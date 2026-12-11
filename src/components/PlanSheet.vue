@@ -1,6 +1,6 @@
 <template>
   <view class="overlay" :style="sheetStyle" @touchmove.stop.prevent @click.self="requestClose">
-    <view class="sheet" :style="{ bottom: keyboardHeight + 'px' }" @click.stop>
+    <view class="sheet" :style="panelStyle" @click.stop>
       <view class="handle" />
       <view v-if="step === 'choose'" class="heading">
         <button class="back" :disabled="saving" @click="backToForm">‹ 返回安排</button>
@@ -138,6 +138,16 @@ const form = usePlanRangeForm()
 form.reset(props.initialDate)
 
 const theme = appearanceTheme
+const panelStyle = computed(() => {
+  if (keyboardHeight.value > 0) {
+    return {
+      top: 'auto',
+      bottom: `${keyboardHeight.value}px`,
+      height: `min(68vh, calc(100vh - ${keyboardHeight.value + 24}px))`,
+    }
+  }
+  return { top: '8vh', bottom: 'auto', height: '68vh' }
+})
 const sheetStyle = computed(() => ({
   '--card': theme.value.cardBg, '--text': theme.value.text, '--muted': theme.value.muted,
   '--accent': theme.value.accent, '--track': theme.value.tabBg, '--on-accent': theme.value.tabActiveText,
@@ -353,7 +363,12 @@ function keyDown(event: KeyboardEvent) {
   if (event.key === 'Escape') back()
 }
 function viewportChange() {
-  keyboardHeight.value = Math.max(0, window.innerHeight - (window.visualViewport?.height ?? window.innerHeight))
+  const viewport = window.visualViewport
+  if (!viewport) {
+    keyboardHeight.value = 0
+    return
+  }
+  keyboardHeight.value = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)
 }
 // #endif
 onMounted(() => {
@@ -370,6 +385,8 @@ onMounted(() => {
   window.addEventListener('popstate', popState)
   window.addEventListener('keydown', keyDown)
   window.visualViewport?.addEventListener('resize', viewportChange)
+  window.visualViewport?.addEventListener('scroll', viewportChange)
+  viewportChange()
   // #endif
 })
 onUnmounted(() => {
@@ -383,6 +400,7 @@ onUnmounted(() => {
   window.removeEventListener('popstate', popState)
   window.removeEventListener('keydown', keyDown)
   window.visualViewport?.removeEventListener('resize', viewportChange)
+  window.visualViewport?.removeEventListener('scroll', viewportChange)
   if (window.location.href === openingUrl && window.history.state?.planSheet === historyKey)
     window.history.back()
   // #endif
@@ -392,9 +410,10 @@ onUnmounted(() => {
 <style scoped>
 .overlay { position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,.42); color: var(--text); }
 .sheet {
-  position: absolute; left: 0; right: 0; height: 78vh; max-height: 88vh;
+  position: absolute; left: 0; right: 0;
   display: flex; flex-direction: column; background: var(--card);
   border-radius: 32rpx 32rpx 0 0; padding-top: 14rpx;
+  box-sizing: border-box; overflow: hidden;
 }
 .handle { width: 76rpx; height: 8rpx; background: var(--muted); opacity: .4; border-radius: 8rpx; margin: 0 auto 12rpx; }
 .heading { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; padding: 0 28rpx 16rpx; }
@@ -431,7 +450,7 @@ button::after { border: none; }
 .shortcuts .active, .submit { background: var(--accent); color: var(--on-accent); }
 .hint, .status { display: block; padding: 16rpx 0; font-size: 24rpx; color: var(--muted); }
 .status { padding: 48rpx 28rpx; text-align: center; }
-.footer { padding: 12rpx 28rpx calc(24rpx + env(safe-area-inset-bottom)); }
-.submit { width: 100%; font-weight: 700; }
+.footer { flex-shrink: 0; padding: 12rpx 28rpx calc(24rpx + env(safe-area-inset-bottom)); background: var(--card); }
+.submit { width: 100%; min-height: 80rpx; font-weight: 700; }
 .submit[disabled] { background: var(--track); color: var(--muted); }
 </style>

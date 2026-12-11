@@ -51,3 +51,33 @@ export function pickMoments(
   }
   return { items: null, usingFeatured: false, featuredFailed: !featuredOk }
 }
+
+/** 没有可用的新列表时不能记成成功。有旧内容则保留为上次读取。 */
+export function momentListStatus(
+  featuredOk: boolean,
+  featuredItems: JournalRecord[],
+  plainOk: boolean,
+  plainItems: JournalRecord[],
+  hadList: boolean,
+): {
+  state: 'ok' | 'stale' | 'failed'
+  items: JournalRecord[] | null
+  usingFeatured: boolean
+  featuredFailed: boolean
+} {
+  const picked = pickMoments(featuredOk, featuredItems, plainOk, plainItems)
+  if (picked.items) {
+    return {
+      state: 'ok',
+      items: picked.items,
+      usingFeatured: picked.usingFeatured,
+      featuredFailed: picked.featuredFailed,
+    }
+  }
+  return {
+    state: hadList ? 'stale' : 'failed',
+    items: null,
+    usingFeatured: false,
+    featuredFailed: picked.featuredFailed,
+  }
+}

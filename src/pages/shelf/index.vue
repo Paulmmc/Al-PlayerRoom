@@ -4,7 +4,7 @@
     <view class="page">
       <SlidePick
         :options="platformOptions"
-        :value="platform"
+        :value="scope"
         v-bind="pickColors"
         @pick="pickPlatform"
       />
@@ -46,6 +46,7 @@
                   </view>
                 </view>
                 <text class="title" :style="{ color: theme.text }">{{ game.title }}</text>
+                <text v-if="scope === 'all'" class="goals" :style="{ color: theme.muted }">{{ platformLabel(game.platform) }}</text>
                 <text class="goals" :style="{ color: theme.muted }">{{ storyLine(game) }}</text>
                 <text
                   v-if="countPhase(game.id) === 'failed'"
@@ -69,7 +70,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import SubNav from '../../components/SubNav.vue'
 import SlidePick from '../../components/SlidePick.vue'
 import { appearanceTheme } from '../../services/appearance'
@@ -78,14 +79,16 @@ import {
   journalCount,
   libraryError,
   listMyGames,
+  listSealedGames,
   listShelfGames,
-  PLATFORM_LABELS,
-  PLATFORMS,
+  platformLabel,
   reloadFromStorage,
 } from '../../services/catalog'
-import { libraryPlatform, setLibraryPlatform } from '../../services/library-theme'
+import { setLibraryPlatform } from '../../services/library-theme'
+import { PLATFORM_SCOPE_OPTIONS, parseScope } from '../../services/platform-scope'
+import type { PlatformScope } from '../../services/platform-scope'
 import { doneGoalCount, playedDayCount } from '../../services/play-summary'
-import type { Game, Platform } from '../../types/catalog'
+import type { Game } from '../../types/catalog'
 
 const theme = appearanceTheme
 const screenStyle = computed(() => ({
@@ -100,8 +103,8 @@ const pickColors = computed(() => ({
   muted: theme.value.muted,
   accent: theme.value.accent,
 }))
-const platformOptions = PLATFORMS.map((item) => ({ value: item, label: PLATFORM_LABELS[item] }))
-const platform = libraryPlatform
+const platformOptions = PLATFORM_SCOPE_OPTIONS
+const scope = ref<PlatformScope>('all')
 const games = ref<Game[]>([])
 const ready = ref(false)
 const stale = ref(false)
@@ -111,11 +114,11 @@ let ticket = 0
 
 const groups = computed(() => groupArchive(games.value))
 const sealedElsewhere = computed(() =>
-  listMyGames().some((game) => game.onShelf && game.platform !== platform.value),
+  scope.value !== 'all' && listMyGames().some((game) => game.onShelf && game.platform !== scope.value),
 )
 const emptyTitle = computed(() => (sealedElsewhere.value ? '这个平台还没有封盘回忆' : '还没有封盘回忆'))
 const emptyHint = computed(() =>
-  sealedElsewhere.value ? '换一个平台可以看见已经封盘的游戏' : '游戏封盘后，可在这里回看经历',
+  sealedElsewhere.value ? '切到全部平台可以看见已经封盘的游戏' : '游戏封盘后，可在这里回看经历',
 )
 const counts = ref<Record<string, { phase: 'loading' | 'ok' | 'failed'; value: number | null; ticket: number }>>({})
 
@@ -163,7 +166,7 @@ function markFailed(id: string) {
 }
 
 function loadShelf() {
-  games.value = listShelfGames(platform.value)
+  games.value = scope.value === 'all' ? listSealedGames() : listShelfGames(scope.value)
   for (const id of games.value.map((game) => game.id)) requestCount(id)
 }
 
@@ -186,8 +189,10 @@ async function refresh() {
 }
 
 function pickPlatform(value: string) {
-  if (!PLATFORMS.includes(value as Platform)) return
-  setLibraryPlatform(value as Platform)
+  const next = parseScope(value)
+  if (!next || next === scope.value) return
+  scope.value = next
+  if (next !== 'all') setLibraryPlatform(next)
   if (ready.value) loadShelf()
 }
 
@@ -200,6 +205,15 @@ function openLibrary() {
   if (pages.length > 1) uni.navigateBack()
   else uni.reLaunch({ url: '/pages/home/index' })
 }
+
+onLoad((query) => {
+  const fromScope = parseScope(query?.scope)
+  const fromPlatform = parseScope(query?.platform)
+  if (fromScope) scope.value = fromScope
+  else if (fromPlatform && fromPlatform !== 'all') scope.value = fromPlatform
+  else if (!query?.scope && !query?.platform) scope.value = 'all'
+  else scope.value = 'all'
+})
 
 onShow(() => {
   refresh()

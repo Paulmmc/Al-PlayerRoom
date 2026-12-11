@@ -297,5 +297,6 @@ onUnmounted(() => {
 .label {
   font-size: 20rpx;
   line-height: 1.2;
+  white-space: nowrap;
 }
 </style>

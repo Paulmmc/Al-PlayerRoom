@@ -101,7 +101,7 @@ import SubNav from '../../components/SubNav.vue'
 import { sealDateText, shanghaiDateText } from '../../services/archive-album'
 import { appearanceTheme } from '../../services/appearance'
 import { gameCover, getGame, journalCount, listJournals, platformLabel, reloadFromStorage, setOnShelf } from '../../services/catalog'
-import { memoryTimeline, pickMoments } from '../../services/memory-view'
+import { memoryTimeline, momentListStatus } from '../../services/memory-view'
 import { doneGoalCount, earliestPlayedAt, playedDayCount } from '../../services/play-summary'
 import type { Game, JournalRecord } from '../../types/catalog'
 
@@ -126,10 +126,8 @@ let generation = 0
 let unsealDoneAt = 0
 let countFlight = false
 let listFlight = false
-let featuredFlight = false
 let countSeq = 0
 let listSeq = 0
-let featuredSeq = 0
 
 const cover = computed(() => (game.value ? gameCover(game.value) : ''))
 const platformName = computed(() => (game.value ? platformLabel(game.value.platform) : ''))
@@ -171,15 +169,6 @@ async function fetchCount(id: string, force = false) {
   }
 }
 
-function applyLists(featuredOk: boolean, featuredItems: JournalRecord[], plainOk: boolean, plainItems: JournalRecord[]) {
-  const picked = pickMoments(featuredOk, featuredItems, plainOk, plainItems)
-  featuredState.value = picked.featuredFailed ? 'failed' : 'ok'
-  if (picked.items) {
-    moments.value = picked.items
-    usingFeatured.value = picked.usingFeatured
-  }
-}
-
 async function fetchLists(id: string, force = false) {
   if (listFlight && !force) return
   listFlight = true
@@ -197,44 +186,30 @@ async function fetchLists(id: string, force = false) {
   }
   const featuredOk = featuredResult.status === 'fulfilled'
   const plainOk = plainResult.status === 'fulfilled'
-  if (!featuredOk && !plainOk) {
-    if (hadList) listStale.value = true
-    else listState.value = 'failed'
-  } else {
-    listStale.value = false
+  const outcome = momentListStatus(
+    featuredOk,
+    featuredOk ? featuredResult.value.items : [],
+    plainOk,
+    plainOk ? plainResult.value.items : [],
+    hadList,
+  )
+  featuredState.value = outcome.featuredFailed ? 'failed' : 'ok'
+  if (outcome.state === 'ok' && outcome.items) {
+    moments.value = outcome.items
+    usingFeatured.value = outcome.usingFeatured
     listState.value = 'ok'
-    applyLists(
-      featuredOk,
-      featuredOk ? featuredResult.value.items : [],
-      plainOk,
-      plainOk ? plainResult.value.items : [],
-    )
+    listStale.value = false
+  } else if (outcome.state === 'stale') {
+    listStale.value = true
+  } else {
+    listState.value = 'failed'
   }
   listFlight = false
 }
 
-async function retryFeatured() {
-  if (featuredFlight || !game.value) return
-  featuredFlight = true
-  const seq = ++featuredSeq
-  const gen = generation
-  const id = game.value.id
-  try {
-    const featured = await listJournals({ userGameId: id, featured: true })
-    if (!alive || seq !== featuredSeq || gen !== generation || id !== currentId()) return
-    featuredState.value = 'ok'
-    if (featured.items.length) {
-      moments.value = featured.items.slice(0, 3)
-      usingFeatured.value = true
-      listState.value = 'ok'
-      listStale.value = false
-    }
-  } catch {
-    if (!alive || seq !== featuredSeq || gen !== generation) return
-    featuredState.value = 'failed'
-  } finally {
-    if (seq === featuredSeq) featuredFlight = false
-  }
+function retryFeatured() {
+  if (!game.value || stale.value || listFlight) return
+  fetchLists(game.value.id)
 }
 
 function retryCount() {

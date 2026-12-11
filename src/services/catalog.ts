@@ -28,6 +28,7 @@ import {
 } from './game-store'
 import { api } from './api'
 import type { ApiFailure } from './api'
+import { latestSuccess } from './latest-result'
 import { isPlayStatus, normalizeNote } from './normalize'
 
 export {
@@ -60,21 +61,19 @@ const COVER_COLORS = [
   '#2EC4B6',
 ]
 
-let reloadSeq = 0
-
-export async function reloadFromStorage() {
-  const seq = ++reloadSeq
-  try {
-    const list = await api<Game[]>('GET', '/me/games')
-    if (seq !== reloadSeq) return true
+const readLibrary = latestSuccess<Game[]>({
+  load: () => api<Game[]>('GET', '/me/games'),
+  commit: (list) => {
     setGames(list)
     setLibraryError('')
-    return true
-  } catch (error) {
-    if (seq !== reloadSeq) return true
+  },
+  fail: (error) => {
     setLibraryError((error as ApiFailure).message || '游戏库暂时没有连上')
-    return false
-  }
+  },
+})
+
+export function reloadFromStorage() {
+  return readLibrary()
 }
 
 export async function searchCatalog(platform?: Platform, q?: string, cursor?: string) {
@@ -165,6 +164,12 @@ export function listMyGamesByPlatform(platform: Platform): Game[] {
 export function listShelfGames(platform: Platform): Game[] {
   return listMyGames()
     .filter((game) => game.platform === platform && game.onShelf)
+    .sort((a, b) => b.shelfAt - a.shelfAt)
+}
+
+export function listSealedGames(): Game[] {
+  return listMyGames()
+    .filter((game) => game.onShelf)
     .sort((a, b) => b.shelfAt - a.shelfAt)
 }
 

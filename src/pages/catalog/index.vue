@@ -13,7 +13,7 @@
       />
       <text v-if="keyword" class="clear" @click="clearKeyword">清空</text>
     </view>
-    <SlidePick :options="platformOptions" :value="platform" v-bind="pickColors" @pick="setPlatform" />
+    <SlidePick :options="platformOptions" :value="scope" v-bind="pickColors" @pick="setScope" />
     <view v-if="loading && !items.length" class="hint">正在加载</view>
     <view v-else-if="failed && !items.length" class="hint">
       <text>资料库暂时没有连上</text>
@@ -47,14 +47,16 @@ import { computed, reactive, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import SlidePick from '../../components/SlidePick.vue'
 import { joinEdition, searchCatalog } from '../../services/catalog'
-import { applyLibraryNav, libraryPlatform } from '../../services/library-theme'
+import { applyLibraryNav, setLibraryPlatform } from '../../services/library-theme'
+import { PLATFORM_SCOPE_OPTIONS, parseScope } from '../../services/platform-scope'
+import type { PlatformScope } from '../../services/platform-scope'
 import { appearanceTheme } from '../../services/appearance'
-import type { CatalogEdition, Platform } from '../../types/catalog'
-import { PLATFORM_LABELS, PLATFORMS } from '../../types/catalog'
+import type { CatalogEdition } from '../../types/catalog'
+import { PLATFORM_LABELS } from '../../types/catalog'
 
 const labels = PLATFORM_LABELS
-const platformOptions = PLATFORMS.map((item) => ({ value: item, label: labels[item] }))
-const platform = ref<Platform>('switch')
+const platformOptions = PLATFORM_SCOPE_OPTIONS
+const scope = ref<PlatformScope>('all')
 const keyword = ref('')
 const items = ref<CatalogEdition[]>([])
 const nextCursor = ref<string | null>(null)
@@ -83,8 +85,11 @@ const pickColors = computed(() => ({
 }))
 
 onLoad((query) => {
-  const value = String(query?.platform || libraryPlatform.value)
-  platform.value = PLATFORMS.includes(value as Platform) ? value as Platform : libraryPlatform.value
+  const fromScope = parseScope(query?.scope)
+  const fromPlatform = parseScope(query?.platform)
+  if (fromScope) scope.value = fromScope
+  else if (fromPlatform) scope.value = fromPlatform
+  else scope.value = 'all'
   applyLibraryNav('添加游戏')
 })
 
@@ -108,9 +113,17 @@ function clearKeyword() {
   searchNow()
 }
 
-function setPlatform(value: string) {
-  if (!PLATFORMS.includes(value as Platform) || value === platform.value) return
-  platform.value = value as Platform
+function catalogPlatform() {
+  return scope.value === 'all' ? undefined : scope.value
+}
+
+function setScope(value: string) {
+  const next = parseScope(value)
+  if (!next || next === scope.value) return
+  scope.value = next
+  if (next !== 'all') setLibraryPlatform(next)
+  items.value = []
+  nextCursor.value = null
   uni.pageScrollTo({ scrollTop: 0, duration: 0 })
   searchNow()
 }
@@ -121,7 +134,7 @@ async function searchNow() {
   failed.value = false
   moreFailed.value = false
   try {
-    const page = await searchCatalog(platform.value, keyword.value)
+    const page = await searchCatalog(catalogPlatform(), keyword.value)
     if (id !== requestId) return
     items.value = page.items
     nextCursor.value = page.nextCursor
@@ -143,7 +156,7 @@ async function loadMore() {
   loading.value = true
   moreFailed.value = false
   try {
-    const page = await searchCatalog(platform.value, keyword.value, cursor)
+    const page = await searchCatalog(catalogPlatform(), keyword.value, cursor)
     if (id !== requestId) return
     items.value = [...items.value, ...page.items]
     nextCursor.value = page.nextCursor
@@ -161,7 +174,7 @@ async function refreshOwned() {
   let cursor: string | undefined
   try {
     while (collected.length < wanted) {
-      const page = await searchCatalog(platform.value, keyword.value, cursor)
+      const page = await searchCatalog(catalogPlatform(), keyword.value, cursor)
       if (id !== requestId) return
       collected.push(...page.items)
       if (!page.nextCursor) {

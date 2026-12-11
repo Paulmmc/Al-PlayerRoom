@@ -17,12 +17,12 @@
     >
       <view class="seg-thumb" :class="{ grown: grownSeg === 'platform' }" :style="platformThumbStyle" />
       <view
-        v-for="(item, index) in platforms"
-        :key="item"
+        v-for="(item, index) in scopes"
+        :key="item.value"
         class="seg-item"
         @click.stop="onItemClick('platform', index)"
       >
-        <text class="seg-label" :style="platformTextStyle(item)">{{ labels[item] }}</text>
+        <text class="seg-label" :style="scopeTextStyle(item.value)">{{ item.label }}</text>
       </view>
     </view>
 
@@ -36,7 +36,7 @@
     </template>
     <view class="memory-entry" :style="{ background: theme.cardBg }" @click="openMemory">
       <view class="memory-copy">
-        <text class="memory-title" :style="{ color: theme.text }">封盘回忆</text>
+        <text class="memory-title" :style="{ color: theme.text }">封盘库</text>
         <text class="memory-sub" :style="{ color: theme.muted }">{{ memoryHint }}</text>
       </view>
       <text class="memory-arrow" :style="{ color: theme.muted }">›</text>
@@ -154,13 +154,6 @@
               <text class="plain-name" :style="{ color: theme.text }">{{ game.title }}</text>
               <text class="plain-stat" :style="{ color: theme.muted }">{{ shelfLabel(game) }}</text>
             </view>
-            <view class="plain-icons" @click="goGame(game.id)">
-              <MarkIcon
-                :name="game.onShelf ? 'shelfOn' : 'shelf'"
-                :size="28"
-                :color="theme.accent"
-              />
-            </view>
           </view>
         </view>
         <view v-else class="empty">
@@ -171,11 +164,12 @@
             :style="{ color: theme.accent }"
             @click="goAdd"
           >
-            添加一款游戏
+            入库
           </text>
         </view>
       </view>
     </view>
+  </view>
 
     <view
       class="fab"
@@ -189,9 +183,8 @@
       :class="{ pressed: fabPressed }"
     >
       <text class="fab-plus">+</text>
-      <text class="fab-label">添加</text>
+      <text class="fab-label">入库</text>
     </view>
-  </view>
   </view>
 </template>
 
@@ -202,21 +195,21 @@ import NavMenu from '../../components/NavMenu.vue'
 import MarkIcon from '../../components/MarkIcon.vue'
 import {
   gameCover,
+  listMyGames,
   listMyGamesByPlatform,
-  PLATFORM_LABELS,
-  PLATFORMS,
   libraryError,
   reloadFromStorage,
 } from '../../services/catalog'
 import { appearanceTheme } from '../../services/appearance'
-import { libraryPlatform, setLibraryPlatform } from '../../services/library-theme'
+import { setLibraryPlatform } from '../../services/library-theme'
+import { PLATFORM_SCOPE_OPTIONS } from '../../services/platform-scope'
+import type { PlatformScope } from '../../services/platform-scope'
 import { useRootPageMotion } from '../../composables/useRootPageMotion'
-import type { Game, Platform } from '../../types/catalog'
+import type { Game } from '../../types/catalog'
 
 const { motionClass } = useRootPageMotion()
-const platforms = PLATFORMS
-const labels = PLATFORM_LABELS
-const platform = libraryPlatform
+const scopes = PLATFORM_SCOPE_OPTIONS
+const scope = ref<PlatformScope>('all')
 const owned = ref<Game[]>([])
 const ready = ref(false)
 const stale = ref(false)
@@ -226,8 +219,8 @@ const keyword = ref('')
 const shelfFilter = ref<'all' | 'open' | 'sealed'>('all')
 const filters = [
   { value: 'all' as const, label: '全部' },
-  { value: 'open' as const, label: '未归档' },
-  { value: 'sealed' as const, label: '已归档' },
+  { value: 'open' as const, label: '未封盘' },
+  { value: 'sealed' as const, label: '已封盘' },
 ]
 const listedGames = computed(() => {
   const word = keyword.value.trim().toLowerCase()
@@ -240,7 +233,7 @@ const listedGames = computed(() => {
 })
 const summaryLine = computed(() => {
   const archived = owned.value.filter((game) => game.onShelf).length
-  return `共 ${owned.value.length} 款 · 已归档 ${archived} 款`
+  return `共 ${owned.value.length} 款 · 已封盘 ${archived} 款`
 })
 const memoryHint = computed(() => {
   const archived = owned.value.filter((game) => game.onShelf).length
@@ -265,18 +258,18 @@ const pageStyle = computed(() => ({
 const fabTextColor = computed(() => theme.value.tabActiveText)
 
 const listEmptyText = computed(() => {
-  if (!owned.value.length) return '该平台暂无游戏'
+  if (!owned.value.length) return scope.value === 'all' ? '游戏库还没有游戏' : '该平台暂无游戏'
   if (keyword.value.trim()) return '没有找到匹配的游戏'
   return '当前筛选下没有游戏'
 })
 
 const segTheme = computed(() => ({ track: theme.value.tabBg, thumb: theme.value.tabActiveBg }))
 
-const platformIndex = computed(() => platforms.indexOf(platform.value))
+const platformIndex = computed(() => scopes.findIndex((item) => item.value === scope.value))
 const viewIndex = computed(() => (viewMode.value === 'icons' ? 0 : 1))
 
 function segCount(id: SegId) {
-  if (id === 'platform') return platforms.length
+  if (id === 'platform') return scopes.length
   return 2
 }
 
@@ -340,14 +333,14 @@ function thumbBox(id: SegId, colors: string[]) {
 const platformThumbStyle = computed(() =>
   thumbBox(
     'platform',
-    platforms.map(() => theme.value.tabActiveBg),
+    scopes.map(() => theme.value.tabActiveBg),
   ),
 )
 
 const viewThumbStyle = computed(() => thumbBox('view', [segTheme.value.thumb, segTheme.value.thumb]))
 
-function platformTextStyle(item: Platform) {
-  const on = platforms[segHighlight('platform')] === item
+function scopeTextStyle(item: PlatformScope) {
+  const on = scopes[segHighlight('platform')]?.value === item
   return {
     color: on ? theme.value.tabActiveText : theme.value.muted,
     fontWeight: on ? 600 : 400,
@@ -363,7 +356,15 @@ function segTextStyle(mode: 'icons' | 'list') {
 }
 
 function shelfLabel(game: Game) {
-  return game.onShelf ? '已归档' : '未归档'
+  const state = game.onShelf ? '已封盘' : '未封盘'
+  if (scope.value !== 'all') return state
+  const name = scopes.find((item) => item.value === game.platform)?.label || ''
+  return name ? `${name} · ${state}` : state
+}
+
+function gamesInScope() {
+  if (scope.value === 'all') return listMyGames()
+  return listMyGamesByPlatform(scope.value)
 }
 
 function filterStyle(value: 'all' | 'open' | 'sealed') {
@@ -375,14 +376,14 @@ function filterStyle(value: 'all' | 'open' | 'sealed') {
 }
 
 function openMemory() {
-  uni.navigateTo({ url: '/pages/shelf/index' })
+  uni.navigateTo({ url: `/pages/shelf/index?scope=${scope.value}` })
 }
 
 async function refresh() {
   const seq = ++viewTicket
   const ok = await reloadFromStorage()
   if (seq !== viewTicket) return
-  const current = listMyGamesByPlatform(platform.value)
+  const current = gamesInScope()
   if (!ok) {
     if (!ready.value) {
       loadError.value = libraryError() || '游戏库暂时没有连上'
@@ -398,10 +399,11 @@ async function refresh() {
   owned.value = current
 }
 
-function selectPlatform(item: Platform) {
-  if (platform.value === item) return
-  setLibraryPlatform(item)
-  if (ready.value) owned.value = listMyGamesByPlatform(item)
+function selectScope(item: PlatformScope) {
+  if (scope.value === item) return
+  scope.value = item
+  if (item !== 'all') setLibraryPlatform(item)
+  if (ready.value) owned.value = gamesInScope()
   refresh()
 }
 
@@ -417,7 +419,7 @@ function commitSeg(id: SegId, index: number) {
   const next = Math.max(0, Math.min(segCount(id) - 1, index))
   if (next === segCommitted(id)) return
   if (id === 'platform') {
-    selectPlatform(platforms[next])
+    selectScope(scopes[next].value)
     return
   }
   viewMode.value = next === 0 ? 'icons' : 'list'
@@ -641,7 +643,7 @@ function goGame(id: string) {
 
 function goAdd() {
   uni.navigateTo({
-    url: `/pages/catalog/index?platform=${platform.value}`,
+    url: `/pages/catalog/index?scope=${scope.value}`,
   })
 }
 </script>
@@ -738,7 +740,8 @@ function goAdd() {
 }
 
 .seg-label {
-  font-size: 24rpx;
+  font-size: 22rpx;
+  white-space: nowrap;
 }
 
 .status-seg .status-pair {
@@ -905,7 +908,7 @@ function goAdd() {
   display: flex;
   align-items: center;
   min-height: 176rpx;
-  padding: 16rpx 96rpx 16rpx 50%;
+  padding: 16rpx 28rpx 16rpx 50%;
   box-sizing: border-box;
   border-radius: 24rpx;
   overflow: hidden;
@@ -988,16 +991,6 @@ function goAdd() {
   white-space: nowrap;
 }
 
-.plain-icons {
-  position: absolute;
-  right: 16rpx;
-  bottom: 12rpx;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 10rpx;
-}
-
 .icon-cover-wrap {
   position: relative;
 }
@@ -1076,13 +1069,11 @@ function goAdd() {
   justify-content: center;
   gap: 6rpx;
   box-shadow: 0 12rpx 28rpx rgba(0, 0, 0, 0.28);
-  animation: fabPulse 2.4s ease-in-out infinite;
   transition: transform 0.15s ease;
 }
 
 .fab.pressed {
   transform: scale(0.92);
-  animation: none;
 }
 
 .fab-plus {
@@ -1094,17 +1085,5 @@ function goAdd() {
 .fab-label {
   font-size: 26rpx;
   font-weight: 700;
-}
-
-@keyframes fabPulse {
-  0%,
-  100% {
-    box-shadow: 0 12rpx 28rpx rgba(0, 0, 0, 0.28);
-    transform: scale(1);
-  }
-  50% {
-    box-shadow: 0 16rpx 36rpx rgba(0, 0, 0, 0.36);
-    transform: scale(1.03);
-  }
 }
 </style>

@@ -118,7 +118,7 @@ import { useRootPageMotion } from '../../composables/useRootPageMotion';
 import { addPlanTask, dateInputText, listMyGames, localMidnight, newerPlanFirst, parseDateInput, reloadFromStorage, removePlanTask, removePlayPlan, reschedulePlayPlan, restorePlayPlan, setPlanPlayed, setPlanTask, updatePlanTaskText } from '../../services/catalog';
 import { appearanceTheme } from '../../services/appearance';
 import { scheduleLoadSummary } from '../../services/play-summary';
-import { consumeWeekDay } from '../../services/schedule-intent';
+import { consumeCreateDay, consumeWeekDay } from '../../services/schedule-intent';
 import type { Game, PlanTask, PlayPlan } from '../../types/catalog';
 type Composer = { text: string; key: string; saving: boolean };
 type Editor = { taskId: string; text: string; saving: boolean };
@@ -644,10 +644,12 @@ onLoad((query) => {
 });
 onShow(async () => {
   const landing = consumeWeekDay();
+  const createAt = consumeCreateDay();
   await refresh();
-  if (landing != null) {
+  if (landing != null || createAt != null) {
     view.value = 'week';
-    selectedDay.value = landing;
+    selectedDay.value = createAt ?? landing ?? selectedDay.value;
+    if (createAt != null) sheet.value = { at: createAt };
     hidden = false;
     detailDay = null;
     await nextTick();

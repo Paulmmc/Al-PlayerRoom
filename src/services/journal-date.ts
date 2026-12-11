@@ -18,6 +18,32 @@ export function shanghaiToday(now = Date.now()) {
   return `${shifted.getUTCFullYear()}-${month}-${day}`
 }
 
+const SHANGHAI_WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六']
+
+/** 0–4 与 18–23 为晚上好，5–11 为早上好，12–17 为下午好。小时取上海时间。 */
+export function shanghaiGreeting(now = Date.now()) {
+  const hour = new Date(now + 8 * 3600 * 1000).getUTCHours()
+  if (hour < 5 || hour >= 18) return '晚上好'
+  if (hour < 12) return '早上好'
+  return '下午好'
+}
+
+/** 星期与 shanghaiToday 同一天，不读取设备本地星期。 */
+export function shanghaiWeekday(now = Date.now()) {
+  const [year, month, day] = shanghaiToday(now).split('-').map((part) => Number(part))
+  return SHANGHAI_WEEKDAYS[new Date(Date.UTC(year, (month || 1) - 1, day || 1)).getUTCDay()]
+}
+
+/** 下一次问候或日期会变化的上海时刻。 */
+export function msUntilShanghaiChange(now = Date.now()) {
+  const shifted = new Date(now + 8 * 3600 * 1000)
+  const hour = shifted.getUTCHours()
+  const marks = [5, 12, 18, 24]
+  const nextHour = marks.find((mark) => mark > hour) ?? 24
+  const nextUtc = Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate(), nextHour) - 8 * 3600 * 1000
+  return Math.max(1000, nextUtc - now)
+}
+
 export function journalDateLabel(entryDate: string) {
   const [year, month, day] = entryDate.split('-')
   if (!year || !month || !day) return entryDate

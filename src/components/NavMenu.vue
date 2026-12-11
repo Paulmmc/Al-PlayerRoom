@@ -79,6 +79,7 @@ try {
 }
 
 const items = [
+  { key: 'dashboard' as const, label: '首页', url: '/pages/dashboard/index' },
   { key: 'home' as const, label: '游戏库', url: '/pages/home/index' },
   { key: 'schedule' as const, label: '排期', url: '/pages/schedule/index' },
   { key: 'journal' as const, label: '手账', url: '/pages/journal/index' },

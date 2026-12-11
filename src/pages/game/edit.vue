@@ -98,6 +98,11 @@ onLoad(async (query) => {
   const creating = mode === 'create' || !id
 
   if (creating) {
+    const asked = String(query?.scope ?? query?.platform ?? '')
+    if (asked === 'all') {
+      uni.redirectTo({ url: '/pages/catalog/index?scope=all' })
+      return
+    }
     const next = qPlatform && PLATFORMS.includes(qPlatform) ? qPlatform : libraryPlatform.value
     uni.redirectTo({ url: `/pages/catalog/index?platform=${next}` })
     return
