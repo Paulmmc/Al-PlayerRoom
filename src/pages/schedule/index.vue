@@ -1,7 +1,7 @@
 <template>
-  <view class="screen" :style="screenStyle">
+  <view class="screen" :class="motionClass" :style="screenStyle">
     <NavMenu title="游玩排期" current="schedule" />
-    <view class="page" :class="motionClass">
+    <view class="page">
       <view class="controls">
         <SlidePick :options="views" :value="view" v-bind="pickColors" @pick="switchView" />
         <view class="date-nav">
@@ -25,14 +25,14 @@
         <text class="load-summary">今天待玩 {{ loadSummary.todayOpen }} 条 · 未来待玩 {{ loadSummary.futureOpen }} 条</text>
       </view>
       <scroll-view class="list" scroll-y :scroll-top="scrollTop" :scroll-into-view="scrollTarget" @scroll="onScroll">
-        <view class="list-content">
+        <view class="list-content" :class="dayMotion">
           <ScheduleDay
             v-for="day in visibleDays"
             :key="day"
             :day-id="dayId(day)"
             :label="dayLabel(day)"
             :rows="rowsOn(day)"
-            :play-busy-id="playBusy"
+            :added-plan="addedPlan" :completed-plan="completedPlan" :play-busy-id="playBusy"
             :task-busy-key="taskBusy"
             :date-busy-id="dateBusy"
             :removing-id="removing"
@@ -70,7 +70,7 @@
                 :day-id="dayId(day)"
                 :label="dayLabel(day)"
                 :rows="rowsOn(day)"
-                :play-busy-id="playBusy"
+                :added-plan="addedPlan" :completed-plan="completedPlan" :play-busy-id="playBusy"
                 :task-busy-key="taskBusy"
                 :date-busy-id="dateBusy"
                 :removing-id="removing"
@@ -100,13 +100,34 @@
         </view>
       </scroll-view>
     </view>
-    <button class="fab" @click="openCreate">＋ 排一期</button>
+    <button class="fab" :class="{ still: quietMotion }" @click="openCreate">＋ 排一期</button>
     <view v-if="undo" class="undo"><text>{{ undo.text }}</text><button @click="undoLast">撤销</button></view>
     <PlanSheet v-if="sheet" ref="planSheet" :initial-date="sheet.at" :game-id="sheet.gameId" @close="sheet = null" @saved="saved" />
   </view>
 </template>
 
 <script setup lang="ts">
+import { useCue, quietMotion } from '../../composables/useMotion';
+const { cue: dayMotion, play: slideDay } = useCue();
+const { cue: completedPlan, play: celebrate, clear: stopCelebration } = useCue();
+const { cue: addedPlan, play: highlightAdded, clear: stopHighlight } = useCue();
+let visit = 0;
+const latestCompletion = new Map<string, symbol>();
+function completionCheck(row: Row) {
+  const when = visit;
+  const operation = Symbol();
+  latestCompletion.set(row.plan.id, operation);
+  const hadOpen = row.plan.tasks?.some(task => !task.done);
+  if (completedPlan.value === row.plan.id) stopCelebration();
+  return (game: Game) => {
+    if (latestCompletion.get(row.plan.id) !== operation) return;
+    latestCompletion.delete(row.plan.id);
+    const updated = game.plans?.find(plan => plan.id === row.plan.id);
+    if (!hadOpen || hidden || when !== visit || !updated?.tasks?.length || updated.tasks.some(task => !task.done)) return;
+    if (view.value === 'week' && selectedDay.value !== updated.at) return;
+    if (rowsOn(updated.at).some(item => item.plan.id === updated.id)) celebrate(updated.id, 400);
+  };
+}
 import { computed, nextTick, onUnmounted, ref } from 'vue';
 import { onBackPress, onHide, onLoad, onShow } from '@dcloudio/uni-app';
 import NavMenu from '../../components/NavMenu.vue';
@@ -127,7 +148,7 @@ type Row = {
   plan: PlayPlan;
 };
 type View = 'week' | 'all';
-const { motionClass } = useRootPageMotion();
+const { motionClass } = useRootPageMotion('schedule');
 const theme = appearanceTheme;
 const screenStyle = computed(() => {
   const look = theme.value;
@@ -301,7 +322,11 @@ async function switchView(value: string) {
   await nextTick();
   setScroll(positions[value]);
 }
-function selectDay(day: number) { selectedDay.value = day; setScroll(0); }
+function selectDay(day: number) {
+  if (day !== selectedDay.value) slideDay(day > selectedDay.value ? 'pr-next' : 'pr-prev', 180);
+  selectedDay.value = day;
+  setScroll(0);
+}
 function selectDate(text: string) {
   const at = parseDateInput(text);
   if (Number.isFinite(at))
@@ -362,8 +387,13 @@ function openCreate() {
 }
 function saved(message: string) {
   const creating = !sheet.value?.plan;
+  const previous = new Set(allRows.value.map(row => row.plan.id));
   sheet.value = null;
   showFromCache();
+  if (creating && !hidden) {
+    const added = allRows.value.filter(row => !previous.has(row.plan.id));
+    if (added.length === 1) highlightAdded(added[0].plan.id, 420);
+  }
   uni.showToast({ title: creating && filter.value === 'played' ? '已加入排期，切换到全部或未游玩查看' : message, icon: 'none' });
 }
 function openGame(row: Row) {
@@ -558,6 +588,7 @@ function toggleTask(row: Row, task: PlanTask) {
   const key = `${row.plan.id}:${task.id}`;
   if (taskBusy.value === key)
     return;
+  const check = completionCheck(row);
   const nextDone = !task.done;
   taskBusy.value = key;
   writeTask(row.game.id, row.plan.id, task.id, nextDone);
@@ -566,6 +597,7 @@ function toggleTask(row: Row, task: PlanTask) {
     taskBusy.value = '';
     if (isStoredGame(result)) {
       showFromCache();
+      if (nextDone) check(result);
       return;
     }
     writeTask(row.game.id, row.plan.id, task.id, task.done);
@@ -580,6 +612,7 @@ function playedNotice(played: boolean) {
 function markPlayed(row: Row, played: boolean) {
   if (playBusy.value === row.plan.id || played === row.plan.played)
     return;
+  const check = completionCheck(row);
   const previous = row.plan.played;
   const previousTasks = (row.plan.tasks ?? []).map((task) => ({ id: task.id, done: task.done }));
   playBusy.value = row.plan.id;
@@ -596,6 +629,7 @@ function markPlayed(row: Row, played: boolean) {
     if (notice)
       rememberUndo({ text: notice, kind: 'played', gameId: row.game.id, planId: row.plan.id, played: previous });
     showFromCache();
+    if (played) check(result);
   });
 }
 function clearUndo() {
@@ -670,11 +704,11 @@ onShow(async () => {
     detailDay = null;
   }
 });
-onHide(() => { hidden = true; sheet.value = null; composers.value = {}; editors.value = {}; clearUndo(); });
+onHide(() => { visit++; latestCompletion.clear(); stopHighlight(); stopCelebration(); hidden = true; sheet.value = null; composers.value = {}; editors.value = {}; clearUndo(); });
 const planSheet = ref<{ back: () => void } | null>(null);
 onBackPress(() => { if (!sheet.value)
   return false; planSheet.value?.back(); return true; });
-onUnmounted(clearUndo);
+onUnmounted(() => { visit++; clearUndo(); });
 </script>
 
 <style scoped>
@@ -844,7 +878,7 @@ button::after {
   color: var(--on-accent);
   font-weight: 700;
   box-shadow: 0 12rpx 28rpx rgba(0,0,0,.28);
-  animation: fabPulse 2.4s ease-in-out infinite;
+  transition: transform 160ms ease-out;
 }
 
 .fab:active {
@@ -869,14 +903,5 @@ button::after {
   font-size: 26rpx;
 }
 
-@keyframes fabPulse {
-  0%,100% {
-    transform: scale(1);
-  }
-
-  50% {
-    transform: scale(1.03);
-  }
-
-}
+.fab.still:active { transform: none; opacity: .78; }
 </style>

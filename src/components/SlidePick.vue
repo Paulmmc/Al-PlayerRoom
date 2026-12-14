@@ -22,6 +22,7 @@
 </template>
 
 <script setup lang="ts">
+import { quietMotion } from '../composables/useMotion'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import MarkIcon from './MarkIcon.vue'
 import type { ChoiceOption } from './choice-menus'
@@ -72,7 +73,7 @@ const thumbStyle = computed(() => {
     height: grown.value ? 'calc(100% - 8rpx + 32rpx)' : 'calc(100% - 8rpx)',
     top: grown.value ? 'calc(4rpx - 16rpx)' : '4rpx',
     left: `calc(4rpx + (100% - 8rpx) / ${count} * ${pos} - ${grown.value ? '24rpx' : '0px'})`,
-    transition: following
+    transition: quietMotion.value ? 'none' : following
       ? 'width 0.25s ease, height 0.25s ease, top 0.25s ease'
       : 'left 0.25s ease, width 0.25s ease, height 0.25s ease, top 0.25s ease',
     boxShadow: grown.value ? '0 4px 10px rgba(0, 0, 0, 0.16)' : '0 1px 3px rgba(0, 0, 0, 0.12)',

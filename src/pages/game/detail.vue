@@ -1,5 +1,5 @@
 <template>
-  <view v-if="game" class="page" :style="{ background: theme.pageBg }">
+  <view v-if="game" class="page" :class="{ still: quietMotion }" :style="{ background: theme.pageBg }">
     <view class="hero-cover">
       <image
         v-if="cover"
@@ -41,7 +41,7 @@
       <view class="archive-row">
         <text :style="{ color: theme.text }">{{ game.onShelf ? '已归档' : '未归档' }}</text>
         <text class="archive-note" :style="{ color: theme.muted }">把这段冒险收进回忆，记录会保留</text>
-        <text class="plan-entry" :style="{ color: theme.accent }" @click="toggleShelf">{{ game.onShelf ? '开封继续玩' : '封盘，留作回忆' }}</text>
+        <text class="plan-entry" :style="{ color: theme.accent }" tabindex="0" @click="toggleShelf">{{ game.onShelf ? '开封继续玩' : '封盘，留作回忆' }}</text>
       </view>
       <view class="note-box">
         <input
@@ -80,11 +80,24 @@
   <view v-else class="page empty" :style="{ background: theme.pageBg }">
     <text class="empty-text">游戏不存在</text>
   </view>
+  <view v-if="sealed" class="overlay seal-overlay" @wheel.prevent @touchmove.stop.prevent @click.self="dismissSeal">
+    <view class="seal-panel" role="dialog" aria-modal="true" aria-label="已收进封盘库" :style="{ background: theme.cardBg, color: theme.text }">
+      <view class="stamp" :class="{ stamping: !quietMotion }" :style="{ color: theme.accent }">
+        已封盘
+        <text v-if="!quietMotion" class="glint" aria-hidden="true">✦</text>
+        <text v-if="!quietMotion" class="glint right" aria-hidden="true">✦</text>
+      </view>
+      <text class="seal-message">已收进封盘库</text>
+      <button tabindex="0" id="seal-confirm" :style="{ background: theme.accent, color: theme.tabActiveText }" @click="reviewSeal">去回看</button>
+      <button tabindex="0" id="seal-stay" :style="{ color: theme.muted, background: 'transparent' }" @click="dismissSeal">留在这里</button>
+    </view>
+  </view>
   <PlanSheet v-if="planOpen" ref="planSheet" :initial-date="Date.now()" :game-id="gameId" @close="planOpen = false" @saved="planSaved" />
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, onUnmounted, ref } from 'vue'
+import { quietMotion } from '../../composables/useMotion'
 import { onBackPress, onHide, onLoad, onShow } from '@dcloudio/uni-app'
 import JournalCard from '../../components/JournalCard.vue'
 import PlanSheet from '../../components/PlanSheet.vue'
@@ -261,33 +274,68 @@ function planSaved(message: string) {
   uni.showToast({ title: message, icon: 'none' })
 }
 
-onHide(() => { planOpen.value = false })
+onHide(() => { visit++; dismissSeal(); planOpen.value = false })
 const planSheet = ref<{ back: () => void } | null>(null)
 onBackPress(() => {
+  if (sealed.value) { dismissSeal(); return true }
   if (!planOpen.value) return false
   planSheet.value?.back()
   return true
 })
 
-async function toggleShelf() {
-  if (!game.value) return
-  const on = !game.value.onShelf
-  const updated = await setOnShelf(game.value.id, on)
-  if (!updated) {
-    uni.showToast({ title: on ? '封盘失败' : '开封失败', icon: 'none' })
-    return
+const sealed = ref(false)
+const sealing = ref(false)
+let visit = 0
+// #ifdef H5
+let returnFocus: HTMLElement | null = null
+function sealKeys(event: KeyboardEvent) {
+  if (event.key === 'Escape') dismissSeal()
+  if (event.key === 'Tab') {
+    event.preventDefault()
+    const stay = document.activeElement?.id === 'seal-confirm'
+    document.getElementById(stay ? 'seal-stay' : 'seal-confirm')?.focus()
   }
-  game.value = updated
-  if (!on) return
-  uni.showModal({
-    title: '已收进封盘回忆',
-    confirmText: '去回看',
-    cancelText: '留在这里',
-    success: (result) => {
-      if (result.confirm) uni.navigateTo({ url: '/pages/shelf/index' })
-    },
-  })
 }
+// #endif
+function dismissSeal() {
+  sealed.value = false
+  // #ifdef H5
+  window.removeEventListener('keydown', sealKeys)
+  returnFocus?.focus()
+  returnFocus = null
+  // #endif
+}
+onUnmounted(() => { visit++; dismissSeal() })
+function reviewSeal() {
+  dismissSeal()
+  uni.navigateTo({ url: '/pages/shelf/index' })
+}
+async function toggleShelf() {
+  if (!game.value || sealing.value || sealed.value) return
+  const token = visit
+  const on = !game.value.onShelf
+  sealing.value = true
+  try {
+    const updated = await setOnShelf(game.value.id, on)
+    if (token !== visit) return
+    if (!updated) {
+      uni.showToast({ title: on ? '封盘失败' : '开封失败', icon: 'none' })
+      return
+    }
+    game.value = updated
+    if (!on || !updated.onShelf) return
+    sealed.value = true
+    // #ifdef H5
+    returnFocus = document.activeElement as HTMLElement | null
+    window.addEventListener('keydown', sealKeys)
+    await nextTick()
+    if (sealed.value) document.getElementById('seal-confirm')?.focus()
+    // #endif
+  } finally {
+    sealing.value = false
+  }
+}
+
 async function saveNote() {
   if (!game.value) return
   const next = note.value.trim().slice(0, 40)
@@ -346,6 +394,7 @@ function confirmDelete() {
   background: #2a3350;
 }
 
+.still .fade-in, .still .fade-in-late, .still image { animation: none; }
 .fade-in {
   animation: fadeIn 0.4s ease both;
 }
@@ -603,4 +652,13 @@ function confirmDelete() {
   color: #6b7388;
   font-size: 28rpx;
 }
+.seal-overlay { position: fixed; inset: 0; z-index: 210; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.42); }
+.seal-panel { width: 72%; max-width: 340px; padding: 48rpx 32rpx 20rpx; border-radius: 32rpx; text-align: center; }
+.stamp { position: relative; display: inline-block; border: 5rpx double currentColor; border-radius: 12rpx; padding: 8rpx 24rpx; font-weight: 800; font-size: 40rpx; letter-spacing: 4rpx; transform: rotate(-6deg); pointer-events: none; }
+.stamping { animation: seal-stamp 340ms ease-out; }
+.seal-message { display: block; margin: 32rpx 0; font-size: 32rpx; }
+.glint { position: absolute; left: -42rpx; top: 12rpx; font-size: 28rpx; animation: seal-shine 300ms 160ms ease-out both; }
+.glint.right { left: auto; right: -42rpx; top: -12rpx; }
+@keyframes seal-stamp { from { opacity: 0; transform: rotate(-12deg) scale(1.18); } 60% { opacity: 1; transform: rotate(-6deg) scale(.96); } to { transform: rotate(-6deg); } }
+@keyframes seal-shine { from { opacity: 0; transform: scale(.5); } 40% { opacity: 1; } to { opacity: 0; transform: translateY(-24rpx); } }
 </style>

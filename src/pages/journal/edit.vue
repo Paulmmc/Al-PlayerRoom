@@ -448,6 +448,7 @@ async function save() {
     clearJournalDraft(entryId.value)
     journalState.dirty = true
     journalState.focusId = entry.id
+    journalState.createdId = entryId.value ? '' : entry.id
     uni.showToast({ title: '已保存', icon: 'none' })
     leave()
   } catch (error) {

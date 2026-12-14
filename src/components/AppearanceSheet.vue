@@ -1,5 +1,5 @@
 <template>
-  <view v-if="open" class="overlay" @click.self="finish">
+  <view v-if="displayed" class="overlay" :class="{ closing, animated: !quietMotion }" @click.self="finish">
     <view class="sheet" :style="sheetStyle" @click.stop>
       <view class="heading">
         <text>外观</text>
@@ -16,6 +16,10 @@
           <text class="name">{{ item.name }}</text>
         </view>
       </view>
+      <view class="motion-row">
+        <text>减少动态效果</text>
+        <switch :checked="quietMotion" :disabled="quietMotion && !reduceMotion" :color="appearanceTheme.accent" @change="changeMotion" />
+      </view>
       <text class="note">选择后自动保存</text>
       <button class="done" @click="finish">完成</button>
     </view>
@@ -28,7 +32,8 @@ import { APPEARANCE_ORDER, APPEARANCES } from '../theme/store'
 import type { AppearanceId } from '../theme/store'
 import { appearance, appearanceOpen, appearanceTheme, closeAppearance, setAppearance } from '../services/appearance'
 
-const open = appearanceOpen
+import { usePanel, quietMotion, reduceMotion, setReduced } from '../composables/useMotion'
+const { displayed, closing } = usePanel(appearanceOpen)
 const looks = APPEARANCE_ORDER.map((id) => APPEARANCES[id])
 const sheetStyle = computed(() => ({
   background: appearanceTheme.value.cardBg,
@@ -36,6 +41,10 @@ const sheetStyle = computed(() => ({
   '--accent': appearanceTheme.value.accent,
   '--on': appearanceTheme.value.tabActiveText,
 }))
+
+function changeMotion(event: Event) {
+  setReduced((event as Event & { detail: { value: boolean } }).detail.value)
+}
 
 function choose(id: AppearanceId) {
   if (id === appearance.value) return
@@ -66,6 +75,7 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+@import './panel-motion.css';
 .overlay { position: fixed; inset: 0; z-index: 300; background: rgba(0,0,0,.35); display: flex; align-items: flex-end; }
 .sheet { width: 100%; border-radius: 24rpx 24rpx 0 0; padding: 28rpx 28rpx calc(28rpx + env(safe-area-inset-bottom)); box-sizing: border-box; }
 .heading { display: flex; align-items: center; justify-content: space-between; font-size: 34rpx; font-weight: 700; }
@@ -80,4 +90,5 @@ onUnmounted(() => {
 .name { display: block; text-align: center; margin-top: 12rpx; font-size: 26rpx; }
 .note { display: block; margin-top: 18rpx; opacity: .7; font-size: 22rpx; }
 .done { margin-top: 16rpx; background: var(--accent); color: var(--on); }
+.motion-row { display: flex; align-items: center; justify-content: space-between; margin-top: 24rpx; font-size: 28rpx; }
 </style>

@@ -1,7 +1,7 @@
 <template>
-  <view class="screen" :style="{ background: theme.pageBg, color: theme.text }">
+  <view class="screen" :class="motionClass" :style="{ background: theme.pageBg, color: theme.text }">
     <NavMenu title="手账本" current="journal" />
-    <view class="page" :class="motionClass">
+    <view class="page">
       <view class="hero">
         <view class="hero-copy">
           <text class="headline">我的游戏手账</text>
@@ -50,7 +50,7 @@
         <text class="go" :style="{ color: theme.muted }">›</text>
       </view>
       <scroll-view class="list" scroll-y :scroll-into-view="anchor" @scrolltolower="more">
-        <view class="list-body">
+        <view class="list-body" :class="{ 'pr-fade': feedCue === 'filter' }">
           <text v-if="error" class="note" :style="{ color: theme.muted }">{{ error }}</text>
           <text v-else-if="loading && !items.length" class="note" :style="{ color: theme.muted }">正在读取手账</text>
           <view v-else-if="!items.length" class="note">
@@ -63,6 +63,8 @@
             <JournalCard
               :dom-id="'entry-' + row.item.id"
               :item="row.item"
+              :highlight="feedCue === 'new:' + row.item.id"
+              :starred="feedCue === 'star:' + row.item.id"
               @open="openItem(row.item.id)"
               @menu="menu(row.item)"
               @preview="preview(row.item, $event)"
@@ -72,9 +74,9 @@
         </view>
       </scroll-view>
     </view>
-    <view v-if="sheet" class="mask" @click="sheet = ''">
-      <view class="panel" :style="{ background: theme.cardBg }" @click.stop>
-        <template v-if="sheet === 'game'">
+    <view v-if="displayed" class="mask" :class="{ animated: !quietMotion, closing }" @click="sheet = ''">
+      <view class="panel sheet" :style="{ background: theme.cardBg }" @click.stop>
+        <template v-if="displayed === 'game'">
           <input v-model="gameQuery" class="search" placeholder="搜索游戏名称" :style="{ color: theme.text }" />
           <text class="choice" @click="pickGame('')">全部游戏</text>
           <text v-if="!games.length" class="choice" :style="{ color: theme.accent }" @click="goAdd">去添加游戏</text>
@@ -82,7 +84,7 @@
             {{ game.title }} · {{ platformLabel(game.platform) }}
           </text>
         </template>
-        <template v-else-if="sheet === 'month'">
+        <template v-else-if="displayed === 'month'">
           <text class="choice" @click="pickMonth('')">全部月份</text>
           <text v-for="item in months" :key="item.month" class="choice" @click="pickMonth(item.month)">
             {{ monthTitle(item.month) }} · {{ item.count }}
@@ -100,7 +102,8 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { onLoad, onShow } from '@dcloudio/uni-app'
+import { quietMotion, usePanel, useCue } from '../../composables/useMotion'
+import { onBackPress, onLoad, onShow } from '@dcloudio/uni-app'
 import JournalCard from '../../components/JournalCard.vue'
 import NavMenu from '../../components/NavMenu.vue'
 import { useRootPageMotion } from '../../composables/useRootPageMotion'
@@ -121,7 +124,7 @@ import { journalState, openJournalMenu } from '../../services/journal-state'
 import type { JournalKind, JournalRecord, JournalStats } from '../../types/catalog'
 
 const theme = appearanceTheme
-const { motionClass } = useRootPageMotion()
+const { motionClass } = useRootPageMotion('journal')
 const activeSeg = computed(() => ({ background: theme.value.tabActiveBg, color: theme.value.tabActiveText }))
 const idleSeg = computed(() => ({ color: theme.value.text }))
 const kinds = JOURNAL_KINDS
@@ -138,6 +141,13 @@ const month = ref('')
 const kind = ref<JournalKind | ''>('')
 const featured = ref(false)
 const sheet = ref<'' | 'game' | 'month' | 'kind'>('')
+const { displayed, closing } = usePanel(sheet)
+const { cue: feedCue, play: pulseFeed } = useCue()
+onBackPress(() => {
+  if (!displayed.value) return false
+  sheet.value = ''
+  return true
+})
 const gameQuery = ref('')
 const preset = ref('')
 const booted = ref(false)
@@ -178,6 +188,8 @@ onShow(() => {
   }
   if (!journalState.dirty) return
   const focus = journalState.focusId
+  const created = journalState.createdId
+  journalState.createdId = ''
   journalState.dirty = false
   journalState.focusId = ''
   void load(true).then(() => {
@@ -186,6 +198,7 @@ onShow(() => {
       uni.showToast({ title: '已保存，已不在当前筛选里', icon: 'none' })
       return
     }
+    if (created === focus && !error.value) pulseFeed('new:' + focus)
     anchor.value = ''
     setTimeout(() => {
       anchor.value = `entry-${focus}`
@@ -208,7 +221,7 @@ async function olderMonths() {
   monthCursor.value = result.nextMonthCursor
 }
 
-async function load(reset: boolean) {
+async function load(reset: boolean, cue = '') {
   const mine = ++ticket
   if (reset) {
     loading.value = true
@@ -229,6 +242,7 @@ async function load(reset: boolean) {
     const seen = new Set(items.value.map((item) => item.id))
     items.value = [...items.value, ...page.items.filter((item) => !seen.has(item.id))]
     cursor.value = page.nextCursor
+    if (cue) pulseFeed(cue)
     error.value = ''
   } catch (reason) {
     if (mine !== ticket) return
@@ -250,7 +264,7 @@ function more() {
 function apply() {
   sheet.value = ''
   anchor.value = ''
-  void load(true)
+  void load(true, 'filter')
 }
 
 function pickGame(id: string) {
@@ -307,7 +321,7 @@ async function feature(item: JournalRecord) {
     await patchJournal(item.id, { featured: !item.featured, version: item.version })
     journalState.dirty = true
     journalState.focusId = item.id
-    await load(true)
+    await load(true, item.featured ? '' : 'star:' + item.id)
   } catch (reason) {
     uni.showToast({ title: (reason as ApiFailure).message || '没有保存', icon: 'none' })
   }
@@ -333,6 +347,7 @@ function remove(item: JournalRecord) {
 </script>
 
 <style scoped>
+@import '../../components/panel-motion.css';
 .screen { height: 100vh; display: flex; flex-direction: column; }
 .page { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12rpx 28rpx 0; }
 .hero, .filters, .stats, .review, .chip { display: flex; align-items: center; }

@@ -31,8 +31,8 @@
         <text class="name" @click="openEdition(item)">{{ item.title }}</text>
         <view class="foot">
           <text class="platform">{{ labels[item.platform] }}</text>
-          <button class="join" :disabled="item.owned || joining === item.editionId" @click.stop="join(item)">
-            {{ item.owned ? '已加入' : joining === item.editionId ? '加入中' : '＋ 加入' }}
+          <button class="join" :class="{ 'pr-pop': joined === item.editionId }" :disabled="item.owned || joining === item.editionId" @click.stop="join(item)">
+            {{ item.owned ? '✓ 已加入' : joining === item.editionId ? '加入中' : '＋ 加入' }}
           </button>
         </view>
       </view>
@@ -43,6 +43,8 @@
 </template>
 
 <script setup lang="ts">
+import { useCue } from '../../composables/useMotion'
+const { cue: joined, play: joinedNow } = useCue()
 import { computed, reactive, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import SlidePick from '../../components/SlidePick.vue'
@@ -200,6 +202,7 @@ async function join(item: CatalogEdition) {
     const current = items.value.find((row) => row.editionId === item.editionId)
     if (current) {
       current.owned = true
+      joinedNow(item.editionId)
       current.userGameId = result.game.id
     }
     if (result.status === 'restored') uni.showToast({ title: '已恢复，手账和排期还在', icon: 'none' })

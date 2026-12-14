@@ -1,5 +1,5 @@
 <template>
-  <view class="overlay" :style="sheetStyle" @touchmove.stop.prevent @click.self="requestClose">
+  <view class="overlay" :class="{ animated: !quietMotion, closing }" :style="sheetStyle" @touchmove.stop.prevent @click.self="requestClose">
     <view class="sheet" :style="panelStyle" @click.stop>
       <view class="handle" />
       <view v-if="step === 'choose'" class="heading">
@@ -104,6 +104,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { quietMotion } from '../composables/useMotion'
 import SlidePick from './SlidePick.vue'
 import { planModes, usePlanRangeForm } from '../composables/usePlanRangeForm'
 import { dateInputText, libraryError, listMyGames, localMidnight, parseDateInput, reloadFromStorage } from '../services/catalog'
@@ -120,6 +121,14 @@ const emit = defineEmits<{
 }>()
 
 const alive = ref(true)
+const closing = ref(false)
+let exitTimer: ReturnType<typeof setTimeout> | undefined
+function exitSheet() {
+  if (closing.value || !alive.value) return
+  if (quietMotion.value) return emit('close')
+  closing.value = true
+  exitTimer = setTimeout(() => { if (alive.value) emit('close') }, 160)
+}
 const loading = ref(true)
 const loadError = ref('')
 const ready = ref(false)
@@ -257,9 +266,9 @@ function backToForm() {
 }
 
 function requestClose() {
-  if (!alive.value || saving.value) return
+  if (!alive.value || closing.value || saving.value) return
   if (!hasDraft()) {
-    emit('close')
+    exitSheet()
     return
   }
   uni.showModal({
@@ -267,13 +276,13 @@ function requestClose() {
     confirmText: '放弃',
     cancelText: '继续填写',
     success: (result) => {
-      if (result.confirm && alive.value) emit('close')
+      if (result.confirm && alive.value) exitSheet()
     },
   })
 }
 
 function back() {
-  if (!alive.value || saving.value) return
+  if (!alive.value || closing.value || saving.value) return
   if (step.value === 'choose') {
     step.value = 'form'
     return
@@ -357,7 +366,7 @@ function popState() {
     requestClose()
     return
   }
-  emit('close')
+  exitSheet()
 }
 function keyDown(event: KeyboardEvent) {
   if (event.key === 'Escape') back()
@@ -390,6 +399,7 @@ onMounted(() => {
   // #endif
 })
 onUnmounted(() => {
+  clearTimeout(exitTimer)
   alive.value = false
   // #ifndef H5
   uni.offKeyboardHeightChange(keyboardChange)
@@ -408,6 +418,7 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+@import './panel-motion.css';
 .overlay { position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,.42); color: var(--text); }
 .sheet {
   position: absolute; left: 0; right: 0;

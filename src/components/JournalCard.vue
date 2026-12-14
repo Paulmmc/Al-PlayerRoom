@@ -2,7 +2,7 @@
   <view
     :id="domId"
     class="card"
-    :class="{ compact }"
+    :class="{ compact, arrival: highlight, pressed: pressed && !quietMotion && !highlight }"
     :style="{ background: theme.cardBg }"
     @touchstart="holdStart"
     @touchmove="holdMove"
@@ -20,8 +20,8 @@
         <text class="name" :style="{ color: theme.text }">{{ item.game.title }}</text>
         <text class="sub" :style="{ color: theme.muted }">{{ platformLabel(item.game.platform as Platform) }} · {{ journalKindLabel(item.kind) }}</text>
       </view>
-      <text v-if="item.featured" class="star" :style="{ color: theme.accent }">★ 精选</text>
-      <view class="more" aria-label="更多" @click.stop="emit('menu')">···</view>
+      <text v-if="item.featured" class="star" :class="{ bounce: starred }" :style="{ color: theme.accent }">★ 精选</text>
+      <view class="more" @touchstart.stop="holdEnd" @mousedown.stop="holdEnd" aria-label="更多" @click.stop="emit('menu')">···</view>
     </view>
     <text v-if="item.text" class="body" :style="{ color: theme.text }">{{ item.text }}</text>
     <text v-if="showMore" class="full" :style="{ color: theme.accent }" @click.stop="emit('open')">阅读全文</text>
@@ -30,6 +30,7 @@
         v-for="(image, index) in item.images"
         :key="image.id"
         class="photo"
+        @touchstart.stop="holdEnd" @mousedown.stop="holdEnd"
         :src="mediaUrl(image.url)"
         mode="aspectFill"
         @click.stop="emit('preview', index)"
@@ -40,7 +41,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
+import { quietMotion } from '../composables/useMotion'
 import { useLongPress } from '../composables/useLongPress'
 import { mediaUrl } from '../services/api'
 import { appearanceTheme } from '../services/appearance'
@@ -48,10 +50,12 @@ import { platformLabel } from '../services/catalog'
 import { journalKindLabel } from '../services/journal-date'
 import type { JournalRecord, Platform } from '../types/catalog'
 
-const props = defineProps<{ item: JournalRecord; domId?: string; compact?: boolean }>()
+const props = defineProps<{ highlight?: boolean; starred?: boolean; item: JournalRecord; domId?: string; compact?: boolean }>()
 const emit = defineEmits<{ open: []; menu: []; preview: [index: number] }>()
 const theme = appearanceTheme
 const hold = useLongPress()
+const pressed = ref(false)
+onUnmounted(hold.reset)
 
 const showMore = computed(() => {
   const text = props.item.text || ''
@@ -59,12 +63,18 @@ const showMore = computed(() => {
 })
 
 function holdStart(event: TouchEvent | MouseEvent) {
-  hold.start(event, () => emit('menu'))
+  pressed.value = true
+  hold.start(event, () => {
+    pressed.value = false
+    emit('menu')
+  })
 }
 function holdMove(event: TouchEvent | MouseEvent) {
+  pressed.value = false
   hold.move(event)
 }
 function holdEnd() {
+  pressed.value = false
   hold.end()
 }
 function onClick() {
@@ -74,7 +84,9 @@ function onClick() {
 </script>
 
 <style scoped>
+.card.pressed { transform: scale(.98); transition-duration: 90ms; }
 .card {
+  transition: transform 160ms ease-out;
   border-radius: 20rpx;
   padding: 20rpx;
   margin-bottom: 16rpx;
@@ -165,4 +177,8 @@ function onClick() {
 .compact .photo {
   height: 140rpx;
 }
+.arrival { animation: entry-in 200ms ease-out; }
+.bounce { display: inline-block; animation: star-in 260ms ease-out; }
+@keyframes entry-in { from { opacity: .35; transform: translateY(-10rpx); } to { opacity: 1; transform: none; } }
+@keyframes star-in { 0% { transform: scale(.7); } 60% { transform: scale(1.03) rotate(-5deg); } 100% { transform: none; } }
 </style>

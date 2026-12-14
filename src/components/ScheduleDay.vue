@@ -4,10 +4,12 @@
       <text>{{ label }}</text>
       <text class="muted">{{ rows.length }}款游戏</text>
     </view>
-    <transition-group name="plan" tag="view" class="plans">
+    <transition-group :css="!quietMotion" name="plan" tag="view" class="plans">
     <PlanCard
       v-for="row in rows"
       :key="row.game.id + row.plan.id"
+      :added="row.plan.id === addedPlan"
+      :celebrate="row.plan.id === completedPlan"
       :game="row.game"
       :plan="row.plan"
       :play-busy="playBusyId === row.plan.id"
@@ -37,6 +39,7 @@
 </template>
 
 <script setup lang="ts">
+import { quietMotion } from '../composables/useMotion'
 import PlanCard from './PlanCard.vue'
 import type { TaskComposer, TaskEditor } from './PlanCard.vue'
 import type { Game, PlanTask, PlayPlan } from '../types/catalog'
@@ -44,6 +47,8 @@ import type { Game, PlanTask, PlayPlan } from '../types/catalog'
 export type ScheduleRow = { game: Game; plan: PlayPlan }
 
 const props = defineProps<{
+  addedPlan?: string
+  completedPlan?: string
   dayId: string
   label: string
   rows: ScheduleRow[]

@@ -23,7 +23,7 @@
       <view class="spacer" />
       <view class="bar dock">
         <button v-if="edition.status === 'archived' && !edition.owned" class="action" disabled>该版本暂不可加入</button>
-        <button v-else-if="edition.owned" class="action" @click="openMine">查看我的游戏</button>
+        <button v-else-if="edition.owned" class="action" :class="{ 'pr-pop': joined }" @click="openMine">✓ 查看我的游戏</button>
         <button v-else class="action" :disabled="joining" @click="join">{{ joining ? '加入中' : '加入我的游戏库' }}</button>
       </view>
     </template>
@@ -31,6 +31,8 @@
 </template>
 
 <script setup lang="ts">
+import { useCue } from '../../composables/useMotion'
+const { cue: joined, play: joinedNow } = useCue()
 import { computed, ref } from 'vue'
 import { onLoad, onShow, onUnload } from '@dcloudio/uni-app'
 import { getEdition, joinEdition } from '../../services/catalog'
@@ -97,6 +99,7 @@ async function join() {
     const result = await joinEdition(edition.value.editionId)
     if (!alive) return
     edition.value.owned = true
+    joinedNow(edition.value.editionId)
     edition.value.userGameId = result.game.id
     if (result.status === 'restored') uni.showToast({ title: '已恢复，手账和排期还在', icon: 'none' })
   } catch {

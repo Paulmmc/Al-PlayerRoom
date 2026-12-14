@@ -1,6 +1,7 @@
 export const journalState = {
   dirty: false,
   focusId: '',
+  createdId: '',
 }
 
 export function openJournalMenu(featured: boolean, actions: { edit: () => void; feature: () => void; remove: () => void }) {

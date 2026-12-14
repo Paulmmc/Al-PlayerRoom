@@ -14,81 +14,35 @@ onHide(() => {
 page {
   background-color: #0f1219;
   color: #f2f4f8;
+  overflow-x: hidden;
 }
 
-.page.enter-forward {
-  animation: rootInFromRight 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+.screen { overflow-x: hidden; }
+.root-cover-host { position: relative; }
+.root-cover-hold {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transform: translateZ(0);
 }
-
-.page.enter-back {
-  animation: rootInFromLeft 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+.root-cover-hold, .root-cover-hold * {
+  animation: none !important;
+  transition: none !important;
 }
-
-.page.enter-fade {
-  animation: rootFadeIn 0.28s ease both;
+.root-enter-right {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  animation: root-enter-right 360ms cubic-bezier(.32, .72, 0, 1) both;
 }
-
-.page.leave-forward {
-  animation: rootOutToLeft 0.2s ease both;
-}
-
-.page.leave-back {
-  animation: rootOutToRight 0.2s ease both;
-}
-
-@keyframes rootInFromRight {
-  from {
-    opacity: 0;
-    transform: translateX(28px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes rootInFromLeft {
-  from {
-    opacity: 0;
-    transform: translateX(-28px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes rootFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes rootOutToLeft {
-  from {
-    opacity: 1;
-    transform: none;
-  }
-  to {
-    opacity: 0;
-    transform: translateX(-18px);
-  }
-}
-
-@keyframes rootOutToRight {
-  from {
-    opacity: 1;
-    transform: none;
-  }
-  to {
-    opacity: 0;
-    transform: translateX(18px);
-  }
+@keyframes root-enter-right {
+  from { transform: translateX(100%); }
+  to { transform: none; }
 }
 
 @media (min-width: 560px) {
@@ -121,4 +75,21 @@ page {
     left: calc((100vw - 480px) / 2 + 12px) !important;
   }
 }
+/* Only interactive surfaces opt in. Never transform the fixed overlay host. */
+.pr-press { transition: transform 160ms cubic-bezier(.2,.85,.35,1.35); }
+.pr-press:active { transform: scale(.97); transition-duration: 90ms; }
+.pr-rise { animation: prRise 180ms cubic-bezier(.2,.8,.3,1.16) backwards; }
+.pr-pop { animation: prPop 260ms ease-out; }
+.pr-next { animation: prNext 170ms ease-out; }
+.pr-prev { animation: prPrev 170ms ease-out; }
+.pr-fade { animation: prFade 160ms ease-out; }
+@keyframes prRise { from { opacity: 0; transform: translateY(10rpx); } to { opacity: 1; transform: none; } }
+@keyframes prPop { 0% { transform: scale(.9); } 55% { transform: scale(1.03); } 100% { transform: none; } }
+@keyframes prNext { from { opacity: .45; transform: translateX(12rpx); } to { opacity: 1; transform: none; } }
+@keyframes prPrev { from { opacity: .45; transform: translateX(-12rpx); } to { opacity: 1; transform: none; } }
+@keyframes prFade { from { opacity: .25; } to { opacity: 1; } }
+.pr-quiet, .pr-quiet .pr-press, .pr-quiet .pr-press:active {
+  animation: none !important; transition: none !important; transform: none !important;
+}
+.pr-quiet .pr-press:active { opacity: .78; }
 </style>

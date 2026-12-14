@@ -1,7 +1,7 @@
 <template>
-  <view class="screen">
+  <view class="screen" :class="motionClass" :style="{ background: theme.pageBg }">
   <NavMenu title="游戏库" current="home" />
-  <view class="page" :class="motionClass" :style="pageStyle">
+  <view class="page" :style="pageStyle">
     <view
       ref="platformSegEl"
       class="seg seg-wide"
@@ -34,7 +34,7 @@
       <text v-if="stale" class="retry" :style="{ color: theme.accent }" @click="refresh">重试</text>
       <text class="summary-line" :style="{ color: theme.text }">{{ summaryLine }}</text>
     </template>
-    <view class="memory-entry" :style="{ background: theme.cardBg }" @click="openMemory">
+    <view class="memory-entry pr-press" :style="{ background: theme.cardBg }" @click="openMemory">
       <view class="memory-copy">
         <text class="memory-title" :style="{ color: theme.text }">封盘库</text>
         <text class="memory-sub" :style="{ color: theme.muted }">{{ memoryHint }}</text>
@@ -56,7 +56,7 @@
         :key="item.value"
         class="filter"
         :style="filterStyle(item.value)"
-        @click="shelfFilter = item.value"
+        @click="selectFilter(item.value)"
       >{{ item.label }}</text>
     </view>
 
@@ -85,9 +85,9 @@
           </view>
         </view>
       </view>
-      <view v-if="ready" class="library">
+      <view v-if="ready" class="library" :class="resultsMotion">
         <view v-if="listedGames.length && viewMode === 'icons'" class="icon-grid">
-          <view v-for="game in listedGames" :key="game.id" class="icon-item">
+          <view v-for="game in listedGames" :key="game.id" class="icon-item pr-press">
             <view class="icon-cover-wrap">
               <image
                 v-if="coverOf(game)"
@@ -131,7 +131,7 @@
           >
             <image
               v-if="coverOf(game)"
-              class="plain-cover"
+              class="plain-cover pr-press"
               :src="coverOf(game)"
               mode="aspectFill"
               @click="goGame(game.id)"
@@ -177,10 +177,11 @@
       @click="goAdd"
       @touchstart="fabPressed = true"
       @touchend="fabPressed = false"
+      @touchcancel="fabPressed = false"
       @mousedown="fabPressed = true"
       @mouseup="fabPressed = false"
       @mouseleave="fabPressed = false"
-      :class="{ pressed: fabPressed }"
+      :class="{ pressed: fabPressed && !quietMotion }"
     >
       <text class="fab-plus">+</text>
       <text class="fab-label">入库</text>
@@ -189,6 +190,8 @@
 </template>
 
 <script setup lang="ts">
+import { quietMotion, useCue } from '../../composables/useMotion'
+const { cue: resultsMotion, play: animateResults } = useCue()
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import NavMenu from '../../components/NavMenu.vue'
@@ -207,7 +210,7 @@ import type { PlatformScope } from '../../services/platform-scope'
 import { useRootPageMotion } from '../../composables/useRootPageMotion'
 import type { Game } from '../../types/catalog'
 
-const { motionClass } = useRootPageMotion()
+const { motionClass } = useRootPageMotion('home')
 const scopes = PLATFORM_SCOPE_OPTIONS
 const scope = ref<PlatformScope>('all')
 const owned = ref<Game[]>([])
@@ -322,7 +325,7 @@ function thumbBox(id: SegId, colors: string[]) {
     height: grown ? 'calc(100% - 8rpx + 32rpx)' : 'calc(100% - 8rpx)',
     top: grown ? 'calc(4rpx - 16rpx)' : '4rpx',
     left: `calc(4rpx + (100% - 8rpx) / ${count} * ${pos} - ${grown ? '24rpx' : '0px'})`,
-    transition: following
+    transition: quietMotion.value ? 'none' : following
       ? 'width 0.25s ease, height 0.25s ease, top 0.25s ease'
       : 'left 0.25s ease, width 0.25s ease, height 0.25s ease, top 0.25s ease, background-color 0.25s ease',
     boxShadow: grown ? '0 4px 10px rgba(0, 0, 0, 0.16)' : '0 1px 3px rgba(0, 0, 0, 0.12)',
@@ -399,8 +402,15 @@ async function refresh() {
   owned.value = current
 }
 
+function selectFilter(value: typeof shelfFilter.value) {
+  if (value === shelfFilter.value) return
+  shelfFilter.value = value
+  animateResults('pr-fade', 170)
+}
+
 function selectScope(item: PlatformScope) {
   if (scope.value === item) return
+  animateResults(scopes.findIndex(entry => entry.value === item) > platformIndex.value ? 'pr-next' : 'pr-prev', 180)
   scope.value = item
   if (item !== 'all') setLibraryPlatform(item)
   if (ready.value) owned.value = gamesInScope()
@@ -422,6 +432,7 @@ function commitSeg(id: SegId, index: number) {
     selectScope(scopes[next].value)
     return
   }
+  animateResults('pr-fade', 170)
   viewMode.value = next === 0 ? 'icons' : 'list'
 }
 
@@ -1021,21 +1032,6 @@ function goAdd() {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
-}
-
-.list-anim {
-  animation: fadeSlide 0.3s ease both;
-}
-
-@keyframes fadeSlide {
-  from {
-    opacity: 0;
-    transform: translateY(12rpx);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 .empty {

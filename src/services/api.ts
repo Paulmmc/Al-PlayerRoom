@@ -1,4 +1,11 @@
-export const API = 'http://127.0.0.1:3000/api/v1'
+function apiBase() {
+  // #ifdef H5
+  if (import.meta.env.PROD) return '/api/v1'
+  // #endif
+  return 'http://127.0.0.1:3000/api/v1'
+}
+
+export const API = apiBase()
 
 export function mediaUrl(url: string) {
   if (!url) return ''

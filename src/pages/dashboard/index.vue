@@ -1,7 +1,7 @@
 <template>
-  <view class="screen" :style="{ background: theme.pageBg }">
+  <view class="screen" :class="motionClass" :style="{ background: theme.pageBg }">
     <NavMenu title="首页" current="dashboard" />
-    <view class="page" :class="motionClass">
+    <view class="page" :class="opening">
       <view class="hello">
         <view class="avatar" :style="{ background: theme.accent, color: theme.tabActiveText }">{{ player.initial }}</view>
         <view class="hello-copy">
@@ -12,18 +12,21 @@
 
       <view class="group" :style="{ background: theme.cardBg }">
         <view class="section-head">
-          <text class="section-title" :style="{ color: theme.text }">翻到这些冒险</text>
+          <text class="section-title" :style="{ color: theme.text }">你的冒险</text>
           <view
             v-if="canReshuffle"
             class="swap"
-            :class="{ pressed: swapPressed, busy: journalBusy }"
+            @touchcancel="swapPressed = false"
+            :class="{ pressed: swapPressed && !quietMotion, busy: journalBusy }"
             :style="{ color: theme.accent }"
             @click="reshuffle"
             @touchstart="swapPressed = true"
             @touchend="swapPressed = false"
           >
-            <text class="swap-icon">↻</text>
-            <text>换几段</text>
+            <view class="swap-icon" :class="{ spinning: swapping && !quietMotion }">
+              <text class="swap-glyph">↻</text>
+            </view>
+            <text>刷新</text>
           </view>
         </view>
         <text v-if="adventureStale" class="note" :style="{ color: theme.accent }">未能刷新，以下为上次读取的内容</text>
@@ -34,16 +37,19 @@
           <text class="retry" :style="{ color: theme.accent }" @click="loadJournals()">重试</text>
         </view>
         <template v-else-if="picks.length">
-          <view class="hero" @click="openMoment(picks[0])">
+          <view class="hero pr-press" :class="{ 'pr-rise': swapping && changedSlots[0] }" @click="openMoment(picks[0])">
             <view class="thumb">
               <image
                 v-if="shotVisible(picks[0])"
                 class="thumb-img"
+                :class="{ revealing: fading[mediaUrl(picks[0].imageUrl)] && !quietMotion }"
+                @load="reveal(mediaUrl(picks[0].imageUrl))"
+                @animationend="finishReveal(mediaUrl(picks[0].imageUrl))"
                 :src="mediaUrl(picks[0].imageUrl)"
                 mode="aspectFill"
                 @error="markBroken(picks[0].key)"
               />
-              <image v-else-if="coverOf(picks[0].gameId)" class="thumb-img" :src="coverOf(picks[0].gameId)" mode="aspectFill" />
+              <image v-else-if="coverOf(picks[0].gameId)" class="thumb-img" :class="{ revealing: fading[coverOf(picks[0].gameId)] && !quietMotion }" @load="reveal(coverOf(picks[0].gameId))" @animationend="finishReveal(coverOf(picks[0].gameId))" :src="coverOf(picks[0].gameId)" mode="aspectFill" />
               <view v-else class="thumb-fallback" :style="{ background: theme.accent, color: theme.tabActiveText }">{{ gameTitle(picks[0].gameId).slice(0, 1) }}</view>
               <text v-if="showsCover(picks[0])" class="cover-flag">封面</text>
             </view>
@@ -56,16 +62,19 @@
             </view>
           </view>
           <view v-if="rest.length" class="side-row" :class="{ single: rest.length === 1 }">
-            <view v-for="item in rest" :key="item.key" class="side" @click="openMoment(item)">
+            <view v-for="(item, index) in rest" :key="item.key" class="side pr-press" :class="{ 'pr-rise': swapping && changedSlots[index + 1] }" :style="{ animationDelay: (index + 1) * 45 + 'ms' }" @click="openMoment(item)">
               <view class="side-thumb">
                 <image
                   v-if="shotVisible(item)"
                   class="thumb-img"
+                  :class="{ revealing: fading[mediaUrl(item.imageUrl)] && !quietMotion }"
+                  @load="reveal(mediaUrl(item.imageUrl))"
+                  @animationend="finishReveal(mediaUrl(item.imageUrl))"
                   :src="mediaUrl(item.imageUrl)"
                   mode="aspectFill"
                   @error="markBroken(item.key)"
                 />
-                <image v-else-if="coverOf(item.gameId)" class="thumb-img" :src="coverOf(item.gameId)" mode="aspectFill" />
+                <image v-else-if="coverOf(item.gameId)" class="thumb-img" :class="{ revealing: fading[coverOf(item.gameId)] && !quietMotion }" @load="reveal(coverOf(item.gameId))" @animationend="finishReveal(coverOf(item.gameId))" :src="coverOf(item.gameId)" mode="aspectFill" />
                 <view v-else class="thumb-fallback" :style="{ background: theme.accent, color: theme.tabActiveText }">{{ gameTitle(item.gameId).slice(0, 1) }}</view>
                 <text v-if="showsCover(item)" class="cover-flag">封面</text>
               </view>
@@ -96,12 +105,12 @@
         <template v-else-if="emptyLibrary">
           <text class="empty-title" :style="{ color: theme.text }">游戏库还没有游戏</text>
           <text class="note" :style="{ color: theme.muted }">先入库一款，再安排今天的冒险。</text>
-          <view class="primary" :style="{ background: theme.accent, color: theme.tabActiveText }" @click="goAdd">去入库</view>
+          <view class="primary pr-press" :style="{ background: theme.accent, color: theme.tabActiveText }" @click="goAdd">去入库</view>
         </template>
         <template v-else-if="!todayRows.length">
           <text class="empty-title" :style="{ color: theme.text }">今天还没有排期</text>
           <text class="note" :style="{ color: theme.muted }">随心玩一会儿，也可以安排一段冒险。</text>
-          <view class="primary" :style="{ background: theme.accent, color: theme.tabActiveText }" @click="planToday">安排游玩</view>
+          <view class="primary pr-press" :style="{ background: theme.accent, color: theme.tabActiveText }" @click="planToday">安排游玩</view>
           <text class="secondary" :style="{ color: theme.muted }" @click="writeJournal">记手账</text>
           <text class="quiet-link" :style="{ color: theme.muted }" @click="goLibrary">去游戏库</text>
         </template>
@@ -109,22 +118,37 @@
           <text v-if="allDone" class="empty-title" :style="{ color: theme.text }">今天的安排已完成</text>
           <text v-else class="summary" :style="{ color: theme.muted }">{{ todayRows.length }} 项安排 · {{ openGoals }} 个目标待完成</text>
           <view class="plan-list">
-            <view v-for="row in visibleRows" :key="row.planId" class="plan-row" @click="openToday">
-              <image v-if="coverOf(row.gameId)" class="plan-cover" :src="coverOf(row.gameId)" mode="aspectFill" />
-              <view v-else class="plan-cover thumb-fallback" :style="{ background: theme.accent, color: theme.tabActiveText }">{{ gameTitle(row.gameId).slice(0, 1) }}</view>
-              <view class="plan-copy">
-                <text class="game" :style="{ color: theme.text }">{{ gameTitle(row.gameId) }}</text>
-                <text class="plat" :style="{ color: theme.muted, background: theme.pageBg }">平台：{{ platformOf(row.gameId) }}</text>
-                <text v-if="row.played" class="meta" :style="{ color: theme.muted }">已游玩</text>
+            <view v-for="row in todayRows" :key="row.planId" class="plan-row">
+              <view class="plan-head" @click="openToday">
+                <image v-if="coverOf(row.gameId)" class="plan-cover" :src="coverOf(row.gameId)" mode="aspectFill" />
+                <view v-else class="plan-cover thumb-fallback" :style="{ background: theme.accent, color: theme.tabActiveText }">{{ gameTitle(row.gameId).slice(0, 1) }}</view>
+                <view class="plan-copy">
+                  <text class="game" :style="{ color: theme.text }">{{ gameTitle(row.gameId) }}</text>
+                  <text class="plat" :style="{ color: theme.muted, background: theme.pageBg }">平台：{{ platformOf(row.gameId) }}</text>
+                  <text v-if="row.played" class="meta" :style="{ color: theme.muted }">已游玩</text>
+                </view>
+                <text v-if="row.tasks.length" class="count" :style="{ color: theme.muted }">{{ doneCount(row) }}/{{ row.tasks.length }}</text>
               </view>
-              <view class="tasks">
-                <text v-if="row.noTasks" class="task" :style="{ color: theme.muted }">这次还没有设置目标</text>
-                <text v-for="(task, index) in row.undone" :key="`${row.planId}-${index}`" class="task" :style="{ color: theme.text }">○ {{ task }}</text>
-                <text v-if="row.extraUndone" class="task" :style="{ color: theme.muted }">还有 {{ row.extraUndone }} 个目标</text>
+              <view class="tasks" @click.stop>
+                <text v-if="!row.tasks.length" class="task" :style="{ color: theme.muted }">这次还没有设置目标</text>
+                <view
+                  v-for="task in row.tasks"
+                  :key="task.id"
+                  class="task-line"
+                  :class="{ busy: taskBusy[row.planId + ':' + task.id] }"
+                  @click.stop="toggleTodayTask(row, task)"
+                >
+                  <view
+                    class="box"
+                    :class="{ on: task.done }"
+                    :style="task.done ? { background: theme.accent, borderColor: theme.accent, color: theme.tabActiveText } : { borderColor: theme.accent, color: theme.tabActiveText }"
+                  >{{ task.done ? '✓' : '' }}</view>
+                  <text class="task-text" :class="{ done: task.done }" :style="{ color: task.done ? theme.muted : theme.text }">{{ task.text }}</text>
+                </view>
               </view>
             </view>
           </view>
-          <view class="primary" :style="{ background: theme.accent, color: theme.tabActiveText }" @click="openToday">查看今日排期</view>
+          <view class="primary pr-press" :style="{ background: theme.accent, color: theme.tabActiveText }" @click="openToday">查看今日排期</view>
           <text class="secondary" :style="{ color: theme.muted }" @click="writeJournal">记手账</text>
         </template>
       </view>
@@ -133,6 +157,7 @@
 </template>
 
 <script setup lang="ts">
+import { quietMotion, useCue } from '../../composables/useMotion'
 import { computed, nextTick, ref } from 'vue'
 import { onHide, onPageScroll, onShow, onUnload } from '@dcloudio/uni-app'
 import NavMenu from '../../components/NavMenu.vue'
@@ -148,6 +173,7 @@ import {
   listMyGames,
   platformLabel,
   reloadFromStorage,
+  setPlanTask,
 } from '../../services/catalog'
 import {
   adventureSession,
@@ -163,13 +189,27 @@ import {
   todayOpenGoals,
   todayPlanPreviews,
 } from '../../services/dashboard-feed'
-import type { AdventureMoment } from '../../services/dashboard-feed'
+import type { AdventureMoment, TodayPlanPreview, TodayPlanTask } from '../../services/dashboard-feed'
 import { journalDateLabel, msUntilShanghaiChange, shanghaiGreeting, shanghaiToday, shanghaiWeekday } from '../../services/journal-date'
 import { goRootPage } from '../../services/root-transition'
 import { requestCreateOnDay, requestWeekDay } from '../../services/schedule-intent'
 import type { Game, JournalRecord } from '../../types/catalog'
 
-const { motionClass } = useRootPageMotion()
+const { motionClass } = useRootPageMotion('dashboard')
+const { cue: opening, play: startOpening, clear: endOpening } = useCue()
+if (!adventureSession()) startOpening('intro', 300)
+const seenImages = new Set<string>()
+const fading = ref<Record<string, boolean>>({})
+function reveal(url: string) {
+  if (!url || seenImages.has(url)) return
+  seenImages.add(url)
+  if (pageAlive && !quietMotion.value) fading.value[url] = true
+}
+function finishReveal(url: string) {
+  delete fading.value[url]
+}
+const { cue: swapping, play: swapIn, clear: stopSwap } = useCue()
+const changedSlots = ref<boolean[]>([])
 const theme = appearanceTheme
 const player = getMe()
 const games = ref<Game[]>([])
@@ -195,7 +235,6 @@ let scrolledByUser = false
 let restoring = false
 
 const todayRows = computed(() => todayPlanPreviews(games.value, todayAt.value))
-const visibleRows = computed(() => todayRows.value.slice(0, 3))
 const openGoals = computed(() => todayOpenGoals(todayRows.value))
 const allDone = computed(() => todayAllDone(todayRows.value))
 const emptyLibrary = computed(() => todayStatus.value === 'ok' && !todayStale.value && games.value.length === 0)
@@ -431,7 +470,7 @@ async function loadJournals() {
 }
 
 function reshuffle() {
-  if (journalBusy.value || !canSwapAdventures(pool.value, picks.value)) return
+  if (swapping.value || journalBusy.value || !canSwapAdventures(pool.value, picks.value)) return
   const previousIds = picks.value.map((item) => item.gameId)
   const recentIds = adventureSession()?.recentGameIds || []
   const next = pickAdventures({
@@ -440,6 +479,9 @@ function reshuffle() {
     recentGameIds: recentIds,
   })
   if (!next.length) return
+  changedSlots.value = next.map((item, index) => item.key !== picks.value[index]?.key)
+  if (!changedSlots.value.some(Boolean) && next.length === picks.value.length) return
+  swapIn('swap', 280)
   const remembered = [...previousIds, ...recentIds].filter((id, index, list) => id && list.indexOf(id) === index).slice(0, 12)
   picks.value = next
   persist(next, remembered)
@@ -455,6 +497,57 @@ function openMoment(item: AdventureMoment) {
   if (!game) return
   const url = game.onShelf ? `/pages/game/memory?id=${game.id}` : `/pages/game/detail?id=${game.id}`
   uni.navigateTo({ url })
+}
+
+const taskBusy = ref<Record<string, boolean>>({})
+const taskLanes = new Map<string, Promise<void>>()
+
+function doneCount(row: TodayPlanPreview) {
+  return row.tasks.filter((task) => task.done).length
+}
+
+function paintTask(gameId: string, planId: string, taskId: string, done: boolean) {
+  games.value = games.value.map((game) => {
+    if (game.id !== gameId) return game
+    return {
+      ...game,
+      plans: (game.plans || []).map((plan) => plan.id === planId
+        ? { ...plan, tasks: (plan.tasks || []).map((item) => item.id === taskId ? { ...item, done } : item) }
+        : plan),
+    }
+  })
+}
+
+function enqueuePlan(planId: string, work: () => Promise<void>) {
+  const previous = taskLanes.get(planId) ?? Promise.resolve()
+  const next = previous.then(work, work)
+  taskLanes.set(planId, next.then(() => undefined, () => undefined))
+  return next
+}
+
+function toggleTodayTask(row: TodayPlanPreview, task: TodayPlanTask) {
+  const key = `${row.planId}:${task.id}`
+  if (taskBusy.value[key]) return
+  const nextDone = !task.done
+  taskBusy.value = { ...taskBusy.value, [key]: true }
+  paintTask(row.gameId, row.planId, task.id, nextDone)
+  return enqueuePlan(row.planId, async () => {
+    const version = games.value.find((game) => game.id === row.gameId)?.plans?.find((plan) => plan.id === row.planId)?.version
+    const result = await setPlanTask(row.gameId, row.planId, task.id, nextDone, version)
+    taskBusy.value = { ...taskBusy.value, [key]: false }
+    if (typeof result !== 'string') {
+      games.value = listMyGames()
+      return
+    }
+    paintTask(row.gameId, row.planId, task.id, !nextDone)
+    if (result === 'conflict') {
+      uni.showToast({ title: '安排刚被改过，已重新载入', icon: 'none' })
+      await reloadFromStorage()
+      games.value = listMyGames()
+      return
+    }
+    uni.showToast({ title: '保存失败', icon: 'none' })
+  })
 }
 
 function openToday() {
@@ -500,6 +593,10 @@ onShow(() => {
 })
 
 onHide(() => {
+  stopSwap()
+  endOpening()
+  swapPressed.value = false
+  fading.value = {}
   pageAlive = false
   if (midnightTimer) clearTimeout(midnightTimer)
   midnightTimer = null
@@ -573,7 +670,20 @@ onUnload(() => {
 }
 .swap.pressed { transform: scale(0.96); }
 .swap.busy { opacity: 0.4; }
-.swap-icon { font-size: 28rpx; line-height: 1; }
+.swap-icon {
+  width: 32rpx;
+  height: 32rpx;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: center;
+}
+.swap-glyph {
+  display: block;
+  font-size: 24rpx;
+  line-height: 32rpx;
+}
 .note-row { display: flex; align-items: center; gap: 20rpx; }
 .retry { font-size: 26rpx; font-weight: 700; }
 .hero,
@@ -596,6 +706,11 @@ onUnload(() => {
 .side-row.single .side { flex-basis: 100%; }
 .side { flex: 1; min-width: 0; }
 .side-thumb { width: 112rpx; height: 112rpx; }
+.intro .group { animation: group-intro 180ms 40ms ease-out backwards; }
+.intro .group + .group { animation-delay: 85ms; }
+@keyframes group-intro { from { transform: translateY(8rpx); } to { transform: none; } }
+.revealing { animation: thumb-in 140ms ease-out; }
+@keyframes thumb-in { from { opacity: .25; } to { opacity: 1; } }
 .thumb-img { width: 100%; height: 100%; display: block; }
 .thumb-fallback {
   width: 100%;
@@ -645,20 +760,17 @@ onUnload(() => {
   line-height: 1.4;
 }
 .plan-list { margin-top: 8rpx; }
-.plan-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 16rpx;
-  padding: 16rpx 0;
-}
+.plan-row { padding: 16rpx 0; }
 .plan-row + .plan-row { border-top: 1px solid rgba(127, 127, 127, 0.22); }
+.plan-head { display: flex; align-items: flex-start; gap: 16rpx; }
 .plan-cover {
   width: 96rpx;
   height: 96rpx;
   border-radius: 14rpx;
   flex-shrink: 0;
 }
-.plan-copy { width: 168rpx; flex-shrink: 0; min-width: 0; }
+.plan-copy { flex: 1; min-width: 0; }
+.count { flex-shrink: 0; font-size: 24rpx; line-height: 1.4; }
 .plat {
   display: inline-block;
   margin-top: 8rpx;
@@ -666,15 +778,24 @@ onUnload(() => {
   border-radius: 8rpx;
   font-size: 20rpx;
 }
-.tasks { flex: 1; min-width: 0; }
-.task {
-  display: block;
-  font-size: 24rpx;
-  line-height: 1.45;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+.tasks { min-width: 0; }
+.task { display: block; font-size: 24rpx; line-height: 1.45; }
+.task-line { display: flex; align-items: flex-start; gap: 12rpx; padding: 12rpx 0; }
+.task-line.busy { pointer-events: none; }
+.box {
+  width: 36rpx;
+  height: 36rpx;
+  margin-top: 2rpx;
+  flex-shrink: 0;
+  border: 2px solid transparent;
+  border-radius: 8rpx;
+  box-sizing: border-box;
+  font-size: 22rpx;
+  line-height: 32rpx;
+  text-align: center;
 }
+.task-text { flex: 1; min-width: 0; font-size: 26rpx; line-height: 1.45; }
+.task-text.done { text-decoration: line-through; }
 .primary {
   height: 80rpx;
   margin-top: 20rpx;
@@ -693,4 +814,6 @@ onUnload(() => {
   font-size: 26rpx;
 }
 .quiet-link { opacity: 0.8; }
+.spinning { animation: turn 260ms ease-out; }
+@keyframes turn { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 </style>

@@ -1,5 +1,5 @@
 <template>
-  <view class="plan-card">
+  <view class="plan-card" :class="{ still: quietMotion, added: added && !quietMotion }">
     <view class="plan-head">
       <image v-if="game.coverImage" class="cover" :src="game.coverImage" mode="aspectFill" @click.stop="emit('open')" />
       <view v-else class="cover" :style="{ background: game.coverColor }" @click.stop="emit('open')" />
@@ -26,6 +26,9 @@
     <view class="task-box" @click.stop>
       <view class="task-head">
         <text>本次目标</text>
+        <view v-if="celebrate && finished && !quietMotion" class="sparks" aria-hidden="true">
+          <text v-for="n in 4" :key="n" class="spark">✦</text>
+        </view>
         <text v-if="tasks.length">{{ doneCount }}/{{ tasks.length }}</text>
       </view>
       <view
@@ -35,7 +38,7 @@
         :class="{ busy: taskBusyId === task.id }"
         @longpress.stop="emit('menu', task)"
       >
-        <view class="box" :class="{ on: task.done }" @click.stop="emit('task', task)">{{ task.done ? '✓' : '' }}</view>
+        <view class="box" :class="{ on: task.done, pop: task.done && tapped === task.id }" @click.stop="toggle(task)">{{ task.done ? '✓' : '' }}</view>
         <template v-if="editor && editor.taskId === task.id">
           <input class="line-input" :value="editor.text" :focus="true" :adjust-position="true" @input="onEditorInput" @confirm="emit('saveEdit')" />
           <button class="mini" :disabled="editor.saving || !editor.text.trim()" @click.stop="emit('saveEdit')">保存</button>
@@ -67,6 +70,7 @@
 </template>
 
 <script setup lang="ts">
+import { quietMotion, useCue } from '../composables/useMotion'
 import { computed } from 'vue'
 import { appearanceTheme } from '../services/appearance'
 import { dateInputText } from '../services/catalog'
@@ -77,6 +81,8 @@ export type TaskComposer = { text: string; saving: boolean }
 export type TaskEditor = { taskId: string; text: string; saving: boolean }
 
 const props = defineProps<{
+  added?: boolean
+  celebrate?: boolean
   game: Game
   plan: PlayPlan
   playBusy: boolean
@@ -105,6 +111,11 @@ const emit = defineEmits<{
   play: [played: boolean]
 }>()
 
+const { cue: tapped, play: tap } = useCue()
+function toggle(task: PlanTask) {
+  if (!task.done) tap(task.id, 200)
+  emit('task', task)
+}
 const tasks = computed(() => props.plan.tasks ?? [])
 const doneCount = computed(() => tasks.value.filter((task) => task.done).length)
 const finished = computed(() => tasks.value.length > 0 && doneCount.value === tasks.value.length)
@@ -200,7 +211,7 @@ function onPlay(event: Event) {
   text-align: center;
   transition: background-color 0.18s ease, transform 0.18s ease;
 }
-.box.on { background: var(--accent); transform: scale(1.06); }
+.box.on { background: var(--accent); }
 .task-text { flex: 1; min-width: 0; font-size: 26rpx; line-height: 1.45; white-space: pre-wrap; transition: color 0.18s ease; }
 .task-text.done { color: var(--done); text-decoration: line-through; }
 .task-delete { margin: 0; padding: 4rpx 8rpx; background: transparent; color: var(--muted); font-size: 22rpx; line-height: 1.4; }
@@ -216,4 +227,17 @@ function onPlay(event: Event) {
 .mini.ghost, .composer .add { background: transparent; color: var(--muted); }
 .play-row { display: flex; align-items: center; justify-content: space-between; margin-top: 16rpx; font-size: 26rpx; }
 button::after { border: none; }
+.task-head { position: relative; }
+.box.pop { animation: check-pop 180ms ease-out; }
+@keyframes check-pop { 0% { transform: scale(.8); } 60% { transform: scale(1.12); } 100% { transform: none; } }
+.sparks { position: absolute; right: 64rpx; top: 0; pointer-events: none; color: var(--accent); }
+.spark { display: inline-block; animation: sparkle 320ms ease-out both; font-size: 22rpx; }
+.spark:nth-child(even) { animation-delay: 45ms; font-size: 16rpx; }
+@keyframes sparkle { from { opacity: 0; transform: translateY(6rpx) scale(.6); } 35% { opacity: 1; } to { opacity: 0; transform: translateY(-18rpx) scale(1.1); } }
+.still .box, .still .task-text, .still .hint-wrap { transition: none; }
+.plan-card.added { animation: new-plan 400ms ease-out; }
+@keyframes new-plan {
+  from { box-shadow: inset 0 0 0 4rpx currentColor; }
+  to { box-shadow: inset 0 0 0 0 transparent; }
+}
 </style>

@@ -17,13 +17,14 @@ export type AdventureMoment = {
   at: number
 }
 
+export type TodayPlanTask = { id: string; text: string; done: boolean }
+
 export type TodayPlanPreview = {
   gameId: string
   planId: string
+  version?: number
   played: boolean
-  noTasks: boolean
-  undone: string[]
-  extraUndone: number
+  tasks: TodayPlanTask[]
 }
 
 type AdventureSession = {
@@ -195,20 +196,21 @@ export function todayPlanPreviews(games: Game[], todayAt: number): TodayPlanPrev
   for (const game of games) {
     for (const plan of game.plans || []) {
       if (plan.at !== todayAt) continue
-      const undone = (plan.tasks || []).filter((task) => !task.done && task.text.trim()).map((task) => task.text.trim())
+      const tasks = (plan.tasks || [])
+        .filter((task) => task.text.trim())
+        .map((task) => ({ id: task.id, text: task.text.trim(), done: task.done }))
       rows.push({
         gameId: game.id,
         planId: plan.id,
+        version: plan.version,
         played: plan.played,
-        noTasks: !(plan.tasks || []).some((task) => task.text.trim()),
-        undone: undone.slice(0, 2),
-        extraUndone: Math.max(0, undone.length - 2),
+        tasks,
       })
     }
   }
   const rank = (row: TodayPlanPreview) => {
     if (!row.played) return 0
-    if (row.undone.length || row.extraUndone) return 1
+    if (row.tasks.some((task) => !task.done)) return 1
     return 2
   }
   rows.sort((left, right) => {
@@ -219,11 +221,11 @@ export function todayPlanPreviews(games: Game[], todayAt: number): TodayPlanPrev
 }
 
 export function todayOpenGoals(rows: TodayPlanPreview[]) {
-  return rows.reduce((sum, row) => sum + row.undone.length + row.extraUndone, 0)
+  return rows.reduce((sum, row) => sum + row.tasks.filter((task) => !task.done).length, 0)
 }
 
 export function todayAllDone(rows: TodayPlanPreview[]) {
-  return rows.length > 0 && rows.every((row) => row.played && !row.undone.length && !row.extraUndone)
+  return rows.length > 0 && rows.every((row) => row.played && row.tasks.every((task) => task.done))
 }
 
 function drawGames(ids: string[], recent: Set<string>, random: () => number, count: number) {
