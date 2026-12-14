@@ -1,7 +1,7 @@
 <template>
   <view class="moment" :style="{ background: theme.cardBg }">
     <text class="tag" :style="{ color: tag === '精选' ? theme.accent : theme.muted }">{{ tag }}</text>
-    <text class="meta" :style="{ color: theme.muted }">{{ item.entryDate }}</text>
+    <text class="meta" :style="{ color: theme.muted }">{{ journalDateLabel(item.entryDate) }}</text>
     <text v-if="item.text" class="body" :style="{ color: theme.text }" @click="emit('open')">{{ item.text }}</text>
     <text v-if="item.text && full" class="link" :style="{ color: theme.accent }" @click="emit('open')">阅读全文</text>
     <view v-if="item.images.length === 1" class="photos">
@@ -41,6 +41,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { mediaUrl } from '../services/api'
+import { journalDateLabel } from '../services/journal-date'
 import { appearanceTheme } from '../services/appearance'
 import { momentNeedsFull, momentTag } from '../services/memory-view'
 import type { JournalImageRef, JournalRecord } from '../types/catalog'

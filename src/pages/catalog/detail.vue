@@ -21,7 +21,7 @@
       <text class="label">游戏介绍</text>
       <text class="summary">{{ edition.summary.trim() || '暂无介绍' }}</text>
       <view class="spacer" />
-      <view class="bar">
+      <view class="bar dock">
         <button v-if="edition.status === 'archived' && !edition.owned" class="action" disabled>该版本暂不可加入</button>
         <button v-else-if="edition.owned" class="action" @click="openMine">查看我的游戏</button>
         <button v-else class="action" :disabled="joining" @click="join">{{ joining ? '加入中' : '加入我的游戏库' }}</button>
@@ -141,7 +141,7 @@ function leave() {
 .meta, .tags { margin-top: 10rpx; opacity: .72; font-size: 26rpx; }
 .label { margin-top: 28rpx; font-size: 28rpx; font-weight: 650; }
 .summary { margin-top: 12rpx; font-size: 28rpx; line-height: 1.6; white-space: pre-line; }
-.bar {
+.bar.dock {
   position: fixed; left: 0; right: 0; bottom: 0; padding: 16rpx 28rpx calc(16rpx + env(safe-area-inset-bottom));
   background: inherit;
 }

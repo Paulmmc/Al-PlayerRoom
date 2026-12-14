@@ -12,7 +12,14 @@
         <text class="arrow" @click="shiftYear(1)">›</text>
         <text class="today" @click="goToday">今天</text>
       </view>
-      <text class="summary">安排 {{ shelf.arrangedDays }} 天 · 已游玩 {{ shelf.played }} · 未游玩 {{ shelf.open }}</text>
+      <text v-if="phase === 'loading'" class="summary">正在读取</text>
+      <view v-else-if="phase === 'failed'" class="status">
+        <text class="summary">今年的安排暂时没有读到</text>
+        <text class="back" @click="load">重试</text>
+      </view>
+      <template v-else>
+      <text v-if="phase === 'stale'" class="summary">这次没有读到最新安排，下面仍是上次的内容</text>
+      <text class="summary">安排 {{ shelf.arrangedDays }} 天 · 已游玩 {{ shelf.played }} 条 · 未游玩 {{ shelf.open }} 条</text>
       <SlidePick :options="filters" :value="filter" v-bind="pickColors" @pick="setFilter" />
       <view v-for="(row, rowIndex) in rows" :key="rowIndex" class="rank">
         <view class="books">
@@ -52,10 +59,11 @@
         <text class="month-title">{{ selectedMonth + 1 }}月</text>
         <text v-if="!current.games.length" class="quiet">这个月没有安排</text>
         <text v-for="game in current.games" :key="game.id" class="game-line">
-          {{ game.title }} · 已游玩 {{ game.played }} · 未游玩 {{ game.open }}
+          {{ game.title }} · {{ platformLabel(game.platform) }} · 已游玩 {{ game.played }} 条 · 未游玩 {{ game.open }} 条
         </text>
         <text class="back" @click="backToWeek">回到按周</text>
       </view>
+      </template>
     </scroll-view>
   </view>
 </template>
@@ -65,7 +73,7 @@ import { computed, reactive, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import SlidePick from '../../components/SlidePick.vue'
 import { appearanceTheme } from '../../services/appearance'
-import { listMyGames, localMidnight, reloadFromStorage } from '../../services/catalog'
+import { listMyGames, localMidnight, platformLabel, reloadFromStorage } from '../../services/catalog'
 import { buildYearShelf, weekLanding, type YearFilter } from '../../services/play-summary'
 import { requestWeekDay } from '../../services/schedule-intent'
 import type { Game } from '../../types/catalog'
@@ -112,6 +120,7 @@ const year = ref(new Date(now).getFullYear())
 const selectedMonth = ref(new Date(now).getMonth())
 const filter = ref<YearFilter>('all')
 const library = ref<Game[]>([])
+const phase = ref<'loading' | 'ready' | 'failed' | 'stale'>('loading')
 const failed = reactive<Record<string, boolean>>({})
 
 const shelf = computed(() => buildYearShelf(library.value, year.value, filter.value))
@@ -148,10 +157,19 @@ function backToWeek() {
   uni.navigateBack()
 }
 
-onShow(async () => {
+async function load() {
   today.value = localMidnight()
-  await reloadFromStorage()
+  const had = library.value.length > 0 || phase.value === 'ready' || phase.value === 'stale'
+  if (!had) phase.value = 'loading'
+  const ok = await reloadFromStorage()
   library.value = listMyGames()
+  if (ok) phase.value = 'ready'
+  else if (had) phase.value = 'stale'
+  else phase.value = 'failed'
+}
+
+onShow(() => {
+  load()
 })
 </script>
 

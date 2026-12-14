@@ -8,6 +8,7 @@ export type YearFilter = 'all' | 'open' | 'played'
 export type ShelfGame = {
   id: string
   title: string
+  platform: Platform
   coverImage: string
   coverColor: string
   count: number
@@ -84,6 +85,7 @@ function monthShelf(rows: PlanRow[], year: number, month: number): MonthShelf {
     const current = byGame.get(row.game.id) ?? {
       id: row.game.id,
       title: row.game.title,
+      platform: row.game.platform,
       coverImage: row.game.coverImage,
       coverColor: row.game.coverColor,
       count: 0,

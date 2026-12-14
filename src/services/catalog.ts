@@ -1,3 +1,4 @@
+import { reactive } from 'vue'
 import { mePlayer, seedGames } from '../data/catalog'
 import { catalogGames } from '../data/game-catalog'
 import type {
@@ -61,9 +62,14 @@ const COVER_COLORS = [
   '#2EC4B6',
 ]
 
+const livePlayer = reactive({ ...mePlayer })
+let shownPlayerId = CURRENT_PLAYER_ID
+
 const readLibrary = latestSuccess<Game[]>({
   load: () => api<Game[]>('GET', '/me/games'),
   commit: (list) => {
+    const id = list.find((game) => game.playerId)?.playerId
+    if (id) shownPlayerId = id
     setGames(list)
     setLibraryError('')
   },
@@ -72,8 +78,21 @@ const readLibrary = latestSuccess<Game[]>({
   },
 })
 
+async function refreshPlayer() {
+  try {
+    const profile = await api<{ id: string; name: string; bio: string }>('GET', '/me')
+    if (profile.name) {
+      livePlayer.name = profile.name
+      livePlayer.initial = Array.from(profile.name)[0] || '我'
+    }
+    if (typeof profile.bio === 'string') livePlayer.bio = profile.bio
+  } catch {
+    /* 称呼保留上次读到的 */
+  }
+}
+
 export function reloadFromStorage() {
-  return readLibrary()
+  return Promise.all([refreshPlayer(), readLibrary()]).then(([, ok]) => ok)
 }
 
 export async function searchCatalog(platform?: Platform, q?: string, cursor?: string) {
@@ -97,7 +116,7 @@ export async function joinEdition(editionId: string) {
 }
 
 export function listMyGames(): Game[] {
-  return getGames().filter((game) => game.playerId === CURRENT_PLAYER_ID)
+  return getGames().filter((game) => game.playerId === shownPlayerId)
 }
 
 /** 资料库：仅该平台的正例种子 + game-catalog（封面按平台循环本地图） */
@@ -121,14 +140,12 @@ export function getGame(id: string): Game | undefined {
 }
 
 export function getPlayer(id: string): Player | undefined {
-  if (id === CURRENT_PLAYER_ID || !id) {
-    return mePlayer
-  }
-  return id === mePlayer.id ? mePlayer : undefined
+  if (id === CURRENT_PLAYER_ID || !id || id === livePlayer.id) return livePlayer
+  return undefined
 }
 
 export function getMe(): Player {
-  return mePlayer
+  return livePlayer
 }
 
 export function listGamesByPlayer(playerId: string): Game[] {

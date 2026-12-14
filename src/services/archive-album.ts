@@ -1,3 +1,5 @@
+import { journalDateLabel } from './journal-date'
+
 /** 归档室按最近一次封盘的上海年份分组。小于可信下界或晚于本次计算的时间归入未知。 */
 
 export const ARCHIVE_TIME_MIN = Date.parse('2000-01-01T00:00:00+08:00')
@@ -15,11 +17,18 @@ export interface ArchiveGroup<T extends ArchiveStamp> {
   games: T[]
 }
 
+function shanghaiDay(ms: number): string {
+  const shifted = new Date(ms + 8 * 3600 * 1000)
+  const month = String(shifted.getUTCMonth() + 1).padStart(2, '0')
+  const day = String(shifted.getUTCDate()).padStart(2, '0')
+  return `${shifted.getUTCFullYear()}-${month}-${day}`
+}
+
 export function shanghaiDateText(ms: number): string {
   if (!Number.isSafeInteger(ms)) return ''
   const shifted = new Date(ms + 8 * 3600 * 1000)
   if (Number.isNaN(shifted.getTime())) return ''
-  return `${shifted.getUTCFullYear()}年${shifted.getUTCMonth() + 1}月${shifted.getUTCDate()}日`
+  return journalDateLabel(shanghaiDay(ms))
 }
 
 export function sealDateText(shelfAt: number, now = Date.now()): string {

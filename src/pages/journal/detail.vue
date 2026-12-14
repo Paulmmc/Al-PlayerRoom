@@ -16,7 +16,7 @@
         <text :style="{ color: theme.accent }">查看游戏</text>
       </view>
       <view class="line">
-        <text>{{ journalFullDate(entry.entryDate) }} · {{ journalKindLabel(entry.kind) }}</text>
+        <text>{{ journalDateLabel(entry.entryDate) }} · {{ journalKindLabel(entry.kind) }}</text>
         <text class="more" @click="menu">···</text>
       </view>
       <text v-if="!entry.editable" class="warn">游戏已移出个人库</text>
@@ -55,7 +55,7 @@ import { mediaUrl } from '../../services/api'
 import type { ApiFailure } from '../../services/api'
 import { appearanceTheme } from '../../services/appearance'
 import { deleteJournal, getJournal, patchJournal, platformLabel } from '../../services/catalog'
-import { journalDateLabel, journalFullDate, journalKindLabel } from '../../services/journal-date'
+import { journalDateLabel, journalKindLabel } from '../../services/journal-date'
 import { journalState, openJournalMenu } from '../../services/journal-state'
 import type { JournalRecord, Platform } from '../../types/catalog'
 

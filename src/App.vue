@@ -90,4 +90,35 @@ page {
     transform: translateX(18px);
   }
 }
+
+@media (min-width: 560px) {
+  uni-app,
+  uni-page,
+  uni-page-wrapper {
+    background: #12141a;
+  }
+
+  page {
+    max-width: 480px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .fab {
+    right: calc((100vw - 480px) / 2 + 18px) !important;
+  }
+
+  .undo,
+  .dock,
+  .overlay,
+  .mask {
+    left: calc((100vw - 480px) / 2) !important;
+    right: calc((100vw - 480px) / 2) !important;
+    width: auto !important;
+  }
+
+  .menu {
+    left: calc((100vw - 480px) / 2 + 12px) !important;
+  }
+}
 </style>

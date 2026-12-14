@@ -1,5 +1,5 @@
 import type { Game, JournalRecord } from '../types/catalog'
-import { shanghaiToday } from './journal-date'
+import { journalDateLabel, shanghaiToday } from './journal-date'
 
 export type MemoryRow = { key: string; kind: 'played' | 'goals'; text: string }
 export type MemoryDay = { day: string; label: string; rows: MemoryRow[] }
@@ -23,7 +23,7 @@ export function memoryTimeline(game: Game | undefined, today = shanghaiToday()):
   }
   return [...map.keys()].sort((a, b) => (a < b ? 1 : -1)).map((day) => ({
     day,
-    label: day.replace('-', '年').replace('-', '月') + '日',
+    label: journalDateLabel(day),
     rows: map.get(day) ?? [],
   }))
 }

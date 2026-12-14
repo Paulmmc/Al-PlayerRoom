@@ -148,6 +148,7 @@ const pickColors = computed(() => ({ track: theme.value.tabBg, thumb: theme.valu
 const views = [{ value: 'week', label: '按周' }, { value: 'all', label: '全部' }];
 const filters = [{ value: 'all', label: '全部' }, { value: 'open', label: '未游玩' }, { value: 'played', label: '已游玩' }];
 const weekdays = ['一', '二', '三', '四', '五', '六', '日'];
+const weekNames = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
 const view = ref<View>('week');
 const filter = ref('all');
 const today = ref(localMidnight());
@@ -229,7 +230,8 @@ function dayLabel(day: number) {
   const date = new Date(day);
   const year = date.getFullYear() !== new Date(today.value).getFullYear() ? `${date.getFullYear()}年` : '';
   const prefix = day === today.value ? '今天 · ' : day === shiftDay(today.value, 1) ? '明天 · ' : '';
-  return `${prefix}${year}${date.getMonth() + 1}月${date.getDate()}日${prefix ? '' : ' 周' + weekdays[(date.getDay() + 6) % 7]}`;
+  const week = weekNames[(date.getDay() + 6) % 7];
+  return `${prefix}${year}${date.getMonth() + 1}月${date.getDate()}日 · ${week}`;
 }
 function refresh() {
   const now = localMidnight();

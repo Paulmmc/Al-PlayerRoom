@@ -8,7 +8,8 @@ import { memoryStorage } from 'multer'
 import { ApiError } from './library'
 import * as library from './library'
 import * as journal from './journal'
-import { startDatabase } from './database'
+import { currentUser } from './actor'
+import { pool, startDatabase } from './database'
 import { seedCatalog } from './seed'
 
 @Catch()
@@ -48,8 +49,16 @@ class ApiController {
   }
 
   @Get('me')
-  me() {
-    return { id: 'p-me', name: '我', bio: '我的 Switch / PS5 / Steam 游戏库', timezone: 'Asia/Shanghai' }
+  async me() {
+    const id = currentUser()
+    const result = await pool.query('SELECT nickname, bio, timezone FROM users WHERE id = $1', [id])
+    const row = result.rows[0]
+    return {
+      id,
+      name: row?.nickname || '我',
+      bio: row?.bio || '',
+      timezone: row?.timezone || 'Asia/Shanghai',
+    }
   }
 
   @Get('me/games')
@@ -199,7 +208,7 @@ async function bootstrap() {
   app.enableCors({ origin: true })
   app.useGlobalFilters(new ApiFilter())
   await app.listen(3000)
-  console.log('playerroom api http://127.0.0.1:3000/api/v1')
+  console.log(`playerroom api http://127.0.0.1:3000/api/v1 user ${currentUser()}`)
 }
 
 bootstrap()

@@ -5,7 +5,9 @@ import type { PoolClient } from 'pg'
 import { assetRoot, pool } from './database'
 import { ApiError } from './errors'
 
-const USER = 'p-me'
+import { currentUser } from './actor'
+
+const USER = currentUser()
 const TEXT_LIMIT = 1000
 const PAGE_SIZE = 20
 const MONTH_PAGE = 12

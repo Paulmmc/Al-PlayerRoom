@@ -35,7 +35,7 @@
       <picker mode="date" :value="entryDate" :end="today" :disabled="saving" @change="entryDate = $event.detail.value">
         <view class="field date" :style="{ background: theme.cardBg }">
           <text class="date-label" :style="{ color: theme.muted }">日期</text>
-          <text class="date-value">{{ entryDate }}</text>
+          <text class="date-value">{{ journalDateLabel(entryDate) }}</text>
           <text class="caret" :style="{ color: theme.muted }">›</text>
         </view>
       </picker>
@@ -83,7 +83,7 @@ import { mediaUrl } from '../../services/api'
 import type { ApiFailure } from '../../services/api'
 import { appearanceTheme } from '../../services/appearance'
 import { createJournal, getJournal, listMyGames, patchJournal, platformLabel, reloadFromStorage } from '../../services/catalog'
-import { JOURNAL_KINDS, countPoints, shanghaiToday } from '../../services/journal-date'
+import { JOURNAL_KINDS, countPoints, journalDateLabel, shanghaiToday } from '../../services/journal-date'
 import { clearJournalDraft, journalState, readJournalDraft, writeJournalDraft } from '../../services/journal-state'
 import { prepareImage, uploadJournalImage } from '../../services/journal-upload'
 import type { JournalKind } from '../../types/catalog'

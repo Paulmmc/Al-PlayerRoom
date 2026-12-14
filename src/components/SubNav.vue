@@ -34,6 +34,10 @@ function back() {
 </script>
 
 <style scoped>
+.nav {
+  position: relative;
+  z-index: 1;
+}
 .row {
   height: 44px;
   display: flex;

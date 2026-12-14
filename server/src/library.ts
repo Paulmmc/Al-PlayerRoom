@@ -1,11 +1,12 @@
 import { randomUUID } from 'crypto'
+import { currentUser } from './actor'
 import { pool } from './database'
 import { ApiError } from './errors'
 import { recentForGame } from './journal'
 
 export { ApiError }
 
-const USER = 'p-me'
+const USER = currentUser()
 const TARGET_LIMIT = 80
 
 export function shanghaiDate(at: number) {

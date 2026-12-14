@@ -66,7 +66,7 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.overlay { position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,.35); display: flex; align-items: flex-end; }
+.overlay { position: fixed; inset: 0; z-index: 300; background: rgba(0,0,0,.35); display: flex; align-items: flex-end; }
 .sheet { width: 100%; border-radius: 24rpx 24rpx 0 0; padding: 28rpx 28rpx calc(28rpx + env(safe-area-inset-bottom)); box-sizing: border-box; }
 .heading { display: flex; align-items: center; justify-content: space-between; font-size: 34rpx; font-weight: 700; }
 .close { margin: 0; background: transparent; color: inherit; font-size: 40rpx; line-height: 1; }

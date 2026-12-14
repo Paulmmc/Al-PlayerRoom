@@ -68,7 +68,6 @@ onShow(() => {
 
 <style scoped>
 .page {
-  min-height: 100vh;
   padding: 32rpx 28rpx 48rpx;
   background: var(--page);
   box-sizing: border-box;

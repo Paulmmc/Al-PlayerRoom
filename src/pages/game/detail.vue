@@ -22,7 +22,6 @@
     </view>
 
     <view class="panel fade-in-late" :style="{ background: theme.cardBg }">
-      <text class="title" :style="{ color: theme.text }">{{ game.title }}</text>
       <view class="tags">
         <text
           v-for="tag in game.tags"
@@ -398,13 +397,6 @@ function confirmDelete() {
   border-radius: 16rpx;
 }
 
-.title {
-  display: block;
-  font-size: 36rpx;
-  font-weight: 700;
-  margin-bottom: 16rpx;
-}
-
 .tags {
   display: flex;
   flex-wrap: wrap;
@@ -418,9 +410,15 @@ function confirmDelete() {
   border-radius: 999rpx;
 }
 
-.summary {
+.summary,
+.play-line {
+  display: block;
   font-size: 28rpx;
   line-height: 1.6;
+}
+
+.play-line {
+  margin-top: 12rpx;
 }
 
 .status-row {
