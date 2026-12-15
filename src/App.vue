@@ -62,6 +62,10 @@ page {
     right: calc((100vw - 480px) / 2 + 18px) !important;
   }
 
+  .back-top {
+    left: calc((100vw - 480px) / 2 + 23px) !important;
+  }
+
   .undo,
   .dock,
   .overlay,

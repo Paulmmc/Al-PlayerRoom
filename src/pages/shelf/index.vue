@@ -65,11 +65,14 @@
         </view>
       </template>
     </view>
+    <BackTop :distance="distance" @top="toTop" />
   </view>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import BackTop from '../../components/BackTop.vue'
+import { usePageOffset } from '../../composables/usePageOffset'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import SubNav from '../../components/SubNav.vue'
 import SlidePick from '../../components/SlidePick.vue'
@@ -90,6 +93,7 @@ import type { PlatformScope } from '../../services/platform-scope'
 import { doneGoalCount, playedDayCount } from '../../services/play-summary'
 import type { Game } from '../../types/catalog'
 
+const { distance, toTop } = usePageOffset()
 const theme = appearanceTheme
 const screenStyle = computed(() => ({
   background: theme.value.pageBg,

@@ -180,7 +180,7 @@ async function generate() {
     context.setFontSize(13)
     context.setFillStyle(palette.muted)
     if (props.mode === 'month' && props.stats) {
-      context.fillText(`${props.stats.entries} 条记录 · ${props.stats.games} 款游戏 · ${props.stats.featured} 条精选`, 32, top)
+      context.fillText(`${props.stats.entries} 条记录 · ${props.stats.games} 款游戏 · ${props.stats.featured} 条喜爱`, 32, top)
       top += 28
     }
     if (withDate.value && props.date) {

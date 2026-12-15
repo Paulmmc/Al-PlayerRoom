@@ -30,7 +30,7 @@
       </view>
       <text v-if="entry.imageUnavailable" class="muted" :style="{ color: theme.muted }">旧图不可用，可以编辑后重新上传</text>
       <view class="actions">
-        <view class="btn ghost" :style="{ background: theme.cardBg, color: theme.text }" @click="feature">{{ entry.featured ? '★ 已设为精选' : '☆ 设为精选' }}</view>
+        <view class="btn ghost" :style="{ background: theme.cardBg, color: theme.text }" @click="feature">{{ entry.featured ? '★ 已设为喜爱' : '☆ 设为喜爱' }}</view>
         <view class="btn main" :style="{ background: theme.accent, color: theme.tabActiveText }" @click="share = true">生成分享卡</view>
       </view>
     </view>

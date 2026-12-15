@@ -1,0 +1,17 @@
+# 只开放 443。3000 和数据库端口只留在本机，不写进站点，也不对公网开放。
+# 口令哈希用 `caddy hash-password` 在服务器上生成，替换下面的占位。这里没有真实密码。
+example.invalid {
+	basic_auth {
+		playerroom REPLACE_WITH_CADDY_HASH
+	}
+
+	handle /api/* {
+		reverse_proxy 127.0.0.1:3000
+	}
+
+	handle {
+		root * /var/www/playerroom
+		try_files {path} /index.html
+		file_server
+	}
+}

@@ -6,7 +6,7 @@ export const journalState = {
 
 export function openJournalMenu(featured: boolean, actions: { edit: () => void; feature: () => void; remove: () => void }) {
   uni.showActionSheet({
-    itemList: ['编辑', featured ? '取消精选' : '设为精选', '删除'],
+    itemList: ['编辑', featured ? '取消喜爱' : '设为喜爱', '删除'],
     success: (res) => {
       if (res.tapIndex === 0) actions.edit()
       if (res.tapIndex === 1) actions.feature()

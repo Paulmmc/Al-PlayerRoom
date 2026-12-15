@@ -4,7 +4,7 @@
       <text>{{ label }}</text>
       <text class="muted">{{ rows.length }}款游戏</text>
     </view>
-    <transition-group :css="!quietMotion" name="plan" tag="view" class="plans">
+    <transition-group :css="!quietMotion && cardsMotion" name="plan" tag="view" class="plans">
     <PlanCard
       v-for="row in rows"
       :key="row.game.id + row.plan.id"
@@ -39,6 +39,7 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { quietMotion } from '../composables/useMotion'
 import PlanCard from './PlanCard.vue'
 import type { TaskComposer, TaskEditor } from './PlanCard.vue'
@@ -58,7 +59,10 @@ const props = defineProps<{
   removingId: string
   composers: Record<string, TaskComposer>
   editors: Record<string, TaskEditor>
+  cardsMotion?: boolean
 }>()
+
+const cardsMotion = computed(() => props.cardsMotion !== false)
 
 const emit = defineEmits<{
   open: [row: ScheduleRow]

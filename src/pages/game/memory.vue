@@ -45,8 +45,8 @@
       <text v-if="countState === 'failed' || countStale" class="retry" :style="{ color: theme.accent }" @click="retryCount">重试数量</text>
 
       <text class="section" :style="{ color: theme.text }">留下的瞬间</text>
-      <text v-if="featuredState === 'failed'" class="warn" :style="{ color: theme.accent }">精选暂未读取</text>
-      <text v-if="featuredState === 'failed'" class="retry" :style="{ color: theme.accent }" @click="retryFeatured">重试精选</text>
+      <text v-if="featuredState === 'failed'" class="warn" :style="{ color: theme.accent }">喜爱暂未读取</text>
+      <text v-if="featuredState === 'failed'" class="retry" :style="{ color: theme.accent }" @click="retryFeatured">重试喜爱</text>
       <text v-if="listState === 'loading' && !moments.length" class="hint" :style="{ color: theme.muted }">正在读取手账</text>
       <template v-else-if="listState === 'failed' && !moments.length">
         <text class="hint" :style="{ color: theme.muted }">手账暂时没有读到</text>

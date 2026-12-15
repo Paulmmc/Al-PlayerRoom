@@ -14,7 +14,8 @@
 import { computed, ref } from 'vue'
 import { appearanceTheme } from '../services/appearance'
 
-defineProps<{ title: string }>()
+const props = defineProps<{ title: string; manual?: boolean }>()
+const emit = defineEmits<{ back: [] }>()
 
 const theme = appearanceTheme
 const color = computed(() => (theme.value.navText === 'white' ? '#ffffff' : '#000000'))
@@ -27,6 +28,10 @@ try {
 }
 
 function back() {
+  if (props.manual) {
+    emit('back')
+    return
+  }
   const pages = getCurrentPages()
   if (pages.length > 1) uni.navigateBack()
   else uni.reLaunch({ url: '/pages/home/index' })

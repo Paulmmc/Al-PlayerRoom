@@ -39,6 +39,7 @@
     </view>
     <button v-if="nextCursor" class="more" :disabled="loading" @click="loadMore">{{ moreFailed ? '加载失败，重试' : '加载更多' }}</button>
     <text v-else-if="ready && items.length" class="end">已经到底了</text>
+    <BackTop :distance="distance" @top="toTop" />
   </view>
 </template>
 
@@ -47,6 +48,8 @@ import { useCue } from '../../composables/useMotion'
 const { cue: joined, play: joinedNow } = useCue()
 import { computed, reactive, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
+import BackTop from '../../components/BackTop.vue'
+import { usePageOffset } from '../../composables/usePageOffset'
 import SlidePick from '../../components/SlidePick.vue'
 import { joinEdition, searchCatalog } from '../../services/catalog'
 import { applyLibraryNav, setLibraryPlatform } from '../../services/library-theme'
@@ -56,6 +59,7 @@ import { appearanceTheme } from '../../services/appearance'
 import type { CatalogEdition } from '../../types/catalog'
 import { PLATFORM_LABELS } from '../../types/catalog'
 
+const { distance, toTop } = usePageOffset()
 const labels = PLATFORM_LABELS
 const platformOptions = PLATFORM_SCOPE_OPTIONS
 const scope = ref<PlatformScope>('all')

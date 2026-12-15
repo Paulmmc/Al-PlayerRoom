@@ -53,9 +53,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onUnmounted, ref } from 'vue'
 import { appearanceTheme, closeAppearance } from '../services/appearance'
-import { goRootPage } from '../services/root-transition'
+import { goRootPage, openSettingsPage } from '../services/root-transition'
 import type { RootPage } from '../services/root-transition'
 
 const props = defineProps<{
@@ -108,12 +108,16 @@ function close() {
   closeTimer = setTimeout(() => {
     if (!open.value) panel.value = false
     closeTimer = null
-  }, 200)
+  }, 150)
 }
+
+onUnmounted(() => {
+  if (closeTimer) clearTimeout(closeTimer)
+})
 
 function openSettings() {
   close()
-  uni.navigateTo({ url: '/pages/player/profile' })
+  openSettingsPage(props.current)
 }
 
 function go(item: (typeof items)[number]) {
@@ -213,6 +217,14 @@ function go(item: (typeof items)[number]) {
   top: 0;
   bottom: 0;
   z-index: 41;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+
+.mask.on {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .menu {
@@ -224,7 +236,7 @@ function go(item: (typeof items)[number]) {
   border-radius: 14px;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
   opacity: 0;
-  transition: opacity 0.15s ease;
+  transition: opacity 150ms ease;
   pointer-events: none;
 }
 

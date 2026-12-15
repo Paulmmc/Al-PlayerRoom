@@ -5,7 +5,7 @@
       <text class="title">全年</text>
       <text class="side"></text>
     </view>
-    <scroll-view class="body" scroll-y>
+    <scroll-view class="body" scroll-y :scroll-top="listTop" :scroll-with-animation="listSmooth" @scroll="onListScroll">
       <view class="year-nav">
         <text class="arrow" @click="shiftYear(-1)">‹</text>
         <text class="year">{{ year }}</text>
@@ -65,13 +65,17 @@
       </view>
       </template>
     </scroll-view>
+    <BackTop :distance="scrolled" @top="backToTop" />
   </view>
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
+import BackTop from '../../components/BackTop.vue'
 import SlidePick from '../../components/SlidePick.vue'
+import { quietMotion } from '../../composables/useMotion'
+import { scrollAreaToTop } from '../../composables/usePageOffset'
 import { appearanceTheme } from '../../services/appearance'
 import { listMyGames, localMidnight, platformLabel, reloadFromStorage } from '../../services/catalog'
 import { buildYearShelf, weekLanding, type YearFilter } from '../../services/play-summary'
@@ -79,6 +83,29 @@ import { requestWeekDay } from '../../services/schedule-intent'
 import type { Game } from '../../types/catalog'
 
 const theme = appearanceTheme
+const scrolled = ref(0)
+const listTop = ref(0)
+const listSmooth = ref(false)
+let holdScroll = false
+function onListScroll(event: { detail?: { scrollTop?: number } }) {
+  if (holdScroll) return
+  scrolled.value = event.detail?.scrollTop || 0
+}
+async function backToTop() {
+  const from = scrolled.value
+  holdScroll = true
+  scrolled.value = 0
+  if (!scrollAreaToTop('.page .body')) {
+    listSmooth.value = !quietMotion.value
+    listTop.value = from || 1
+    await nextTick()
+    listTop.value = 0
+  }
+  setTimeout(() => {
+    listSmooth.value = false
+    holdScroll = false
+  }, quietMotion.value ? 0 : 280)
+}
 const navColor = computed(() => (theme.value.navText === 'white' ? '#ffffff' : '#000000'))
 const screenStyle = computed(() => {
   const look = theme.value

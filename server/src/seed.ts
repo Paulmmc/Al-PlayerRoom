@@ -1,4 +1,4 @@
-import { readFileSync } from 'fs'
+import { existsSync, readFileSync } from 'fs'
 import path from 'path'
 import { pool } from './database'
 
@@ -12,8 +12,14 @@ type SeedRow = {
   coverColor: string
 }
 
+function catalogFile() {
+  const beside = path.join(__dirname, 'seed', 'catalog.json')
+  if (existsSync(beside)) return beside
+  return path.join(__dirname, '..', 'seed', 'catalog.json')
+}
+
 export async function seedCatalog() {
-  const file = path.join(__dirname, '..', 'seed', 'catalog.json')
+  const file = catalogFile()
   const rows = JSON.parse(readFileSync(file, 'utf8')) as SeedRow[]
   for (const row of rows) {
     await pool.query(

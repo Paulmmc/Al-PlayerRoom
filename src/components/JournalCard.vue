@@ -20,7 +20,7 @@
         <text class="name" :style="{ color: theme.text }">{{ item.game.title }}</text>
         <text class="sub" :style="{ color: theme.muted }">{{ platformLabel(item.game.platform as Platform) }} · {{ journalKindLabel(item.kind) }}</text>
       </view>
-      <text v-if="item.featured" class="star" :class="{ bounce: starred }" :style="{ color: theme.accent }">★ 精选</text>
+      <text v-if="item.featured" class="star" :class="{ bounce: starred }" :style="{ color: theme.accent }">★ 喜爱</text>
       <view class="more" @touchstart.stop="holdEnd" @mousedown.stop="holdEnd" aria-label="更多" @click.stop="emit('menu')">···</view>
     </view>
     <text v-if="item.text" class="body" :style="{ color: theme.text }">{{ item.text }}</text>

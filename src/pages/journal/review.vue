@@ -30,7 +30,7 @@
           <view class="rule" :style="{ background: theme.muted }" />
           <view class="stat">
             <text class="num">{{ review.featured }}</text>
-            <text class="label" :style="{ color: theme.muted }">条精选</text>
+            <text class="label" :style="{ color: theme.muted }">条喜爱</text>
           </view>
         </view>
         <view v-if="review.covers.length" class="covers">
@@ -40,7 +40,7 @@
           </view>
         </view>
         <text v-if="!review.entries" class="empty">这个月还没有手账</text>
-        <text v-else class="scope" :style="{ color: theme.muted }">{{ review.usingRecent ? '最近记录' : '精选记录' }}</text>
+        <text v-else class="scope" :style="{ color: theme.muted }">{{ review.usingRecent ? '最近记录' : '喜爱记录' }}</text>
         <text v-if="!review.entries" class="link" :style="{ color: theme.accent }" @click="write">写补记</text>
         <JournalCard
           v-for="item in review.items"

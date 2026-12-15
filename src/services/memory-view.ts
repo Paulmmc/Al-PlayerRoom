@@ -33,10 +33,10 @@ export function momentNeedsFull(text: string) {
 }
 
 export function momentTag(featured: boolean, usingFeatured: boolean) {
-  return usingFeatured && featured ? '精选' : '手账'
+  return usingFeatured && featured ? '喜爱' : '手账'
 }
 
-/** 精选成功且有内容才用精选。普通列表失败时不把已有瞬间清成空数组。 */
+/** 喜爱读取成功且有内容才标成喜爱。普通列表失败时不把已有瞬间清成空数组。 */
 export function pickMoments(
   featuredOk: boolean,
   featuredItems: JournalRecord[],

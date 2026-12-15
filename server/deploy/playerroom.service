@@ -1,0 +1,13 @@
+[Unit]
+Description=PlayerRoom API
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/playerroom
+EnvironmentFile=/etc/playerroom.env
+ExecStart=/usr/bin/node dist/main.js
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

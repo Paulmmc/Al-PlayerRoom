@@ -98,7 +98,7 @@ export async function removePlanTask(gameId: string, planId: string, taskId: str
 export async function updatePlayPlan(
   gameId: string,
   planId: string,
-  patch: { at?: number; tasks?: { id?: string; text: string; done?: boolean }[]; version?: number },
+  patch: { at?: number; played?: boolean; tasks?: { id?: string; text: string; done?: boolean }[]; version?: number },
 ) {
   try {
     return await owned(`/me/plans/${planId}`, 'PATCH', patch)

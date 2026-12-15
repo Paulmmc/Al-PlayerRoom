@@ -1,28 +1,29 @@
 <template>
   <view class="screen" :class="motionClass" :style="{ background: theme.pageBg, color: theme.text }">
-    <NavMenu title="手账本" current="journal" />
+    <NavMenu title="手账" current="journal" />
     <view class="page">
-      <view class="hero">
-        <view class="hero-copy">
-          <text class="headline">我的游戏手账</text>
-          <text class="sub" :style="{ color: theme.muted }">把每一次冒险，留在这里</text>
-        </view>
-        <view class="write" :style="{ background: theme.accent, color: theme.tabActiveText }" @click="write()">＋ 记一笔</view>
-      </view>
-      <view class="stats" :style="{ background: theme.cardBg }">
+      <scroll-view class="list" scroll-y :scroll-top="listTop" :scroll-with-animation="listSmooth" :scroll-into-view="anchor" @scroll="onListScroll" @scrolltolower="more">
+        <view class="sheet">
+          <view class="hero">
+            <view class="hero-copy">
+              <text class="headline">我的游戏手账</text>
+              <text class="sub" :style="{ color: theme.muted }">把每一次冒险，留在这里</text>
+            </view>
+          </view>
+          <view class="stats" :style="{ background: theme.cardBg }">
         <view class="stat">
           <text class="num">{{ stats.entries }}</text>
-          <text class="label" :style="{ color: theme.muted }">条记录</text>
+          <text class="label" :style="{ color: theme.muted }">记录</text>
         </view>
         <view class="rule" :style="{ background: theme.muted }" />
         <view class="stat">
           <text class="num">{{ stats.games }}</text>
-          <text class="label" :style="{ color: theme.muted }">款游戏</text>
+          <text class="label" :style="{ color: theme.muted }">游戏</text>
         </view>
         <view class="rule" :style="{ background: theme.muted }" />
         <view class="stat">
           <text class="num">{{ stats.featured }}</text>
-          <text class="label" :style="{ color: theme.muted }">条精选</text>
+          <text class="label" :style="{ color: theme.muted }">喜爱</text>
         </view>
       </view>
       <view class="filters">
@@ -39,9 +40,8 @@
           <text class="caret">▾</text>
         </view>
       </view>
-      <view class="switcher" :style="{ background: theme.tabBg }">
-        <view class="seg" :style="featured ? idleSeg : activeSeg" @click="setFeatured(false)">时间线</view>
-        <view class="seg" :style="featured ? activeSeg : idleSeg" @click="setFeatured(true)">精选</view>
+      <view class="switcher">
+        <SlidePick :options="views" :value="view" v-bind="pickColors" @pick="setView" />
       </view>
       <view class="review" :style="{ background: theme.cardBg }" @click="openReview">
         <text class="cal">▦</text>
@@ -49,8 +49,8 @@
         <text class="review-month" :style="{ color: theme.muted }">{{ reviewMonthLabel }}</text>
         <text class="go" :style="{ color: theme.muted }">›</text>
       </view>
-      <scroll-view class="list" scroll-y :scroll-into-view="anchor" @scrolltolower="more">
-        <view class="list-body" :class="{ 'pr-fade': feedCue === 'filter' }">
+      <view class="list-body" :class="{ 'pr-fade': feedCue === 'filter' }">
+          <text v-if="refreshing" class="note" :style="{ color: theme.muted }">正在更新</text>
           <text v-if="error" class="note" :style="{ color: theme.muted }">{{ error }}</text>
           <text v-else-if="loading && !items.length" class="note" :style="{ color: theme.muted }">正在读取手账</text>
           <view v-else-if="!items.length" class="note">
@@ -72,7 +72,24 @@
           </template>
           <text v-if="loadingMore" class="note" :style="{ color: theme.muted }">正在加载</text>
         </view>
+        </view>
       </scroll-view>
+    </view>
+    <BackTop :distance="scrolled" @top="backToTop" />
+    <view
+      class="fab"
+      :style="{ background: theme.accent, color: theme.tabActiveText }"
+      :class="{ pressed: fabPressed && !quietMotion }"
+      @click="write()"
+      @touchstart="fabPressed = true"
+      @touchend="fabPressed = false"
+      @touchcancel="fabPressed = false"
+      @mousedown="fabPressed = true"
+      @mouseup="fabPressed = false"
+      @mouseleave="fabPressed = false"
+    >
+      <text class="fab-plus">+</text>
+      <text class="fab-label">记一笔</text>
     </view>
     <view v-if="displayed" class="mask" :class="{ animated: !quietMotion, closing }" @click="sheet = ''">
       <view class="panel sheet" :style="{ background: theme.cardBg }" @click.stop>
@@ -101,11 +118,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, onUnmounted, ref } from 'vue'
 import { quietMotion, usePanel, useCue } from '../../composables/useMotion'
+import { scrollAreaToTop } from '../../composables/usePageOffset'
 import { onBackPress, onLoad, onShow } from '@dcloudio/uni-app'
+import BackTop from '../../components/BackTop.vue'
 import JournalCard from '../../components/JournalCard.vue'
 import NavMenu from '../../components/NavMenu.vue'
+import SlidePick from '../../components/SlidePick.vue'
 import { useRootPageMotion } from '../../composables/useRootPageMotion'
 import { mediaUrl } from '../../services/api'
 import type { ApiFailure } from '../../services/api'
@@ -125,8 +145,9 @@ import type { JournalKind, JournalRecord, JournalStats } from '../../types/catal
 
 const theme = appearanceTheme
 const { motionClass } = useRootPageMotion('journal')
-const activeSeg = computed(() => ({ background: theme.value.tabActiveBg, color: theme.value.tabActiveText }))
-const idleSeg = computed(() => ({ color: theme.value.text }))
+const fabPressed = ref(false)
+const pickColors = computed(() => ({ track: theme.value.tabBg, thumb: theme.value.tabActiveBg, active: theme.value.tabActiveText, muted: theme.value.muted, accent: theme.value.accent }))
+const views = [{ value: 'timeline', label: '时间线' }, { value: 'loved', label: '喜爱' }]
 const kinds = JOURNAL_KINDS
 const stats = ref<JournalStats>({ entries: 0, games: 0, featured: 0, months: [], nextMonthCursor: null })
 const months = ref<{ month: string; count: number }[]>([])
@@ -134,12 +155,14 @@ const monthCursor = ref<string | null>(null)
 const items = ref<JournalRecord[]>([])
 const cursor = ref<string | null>(null)
 const loading = ref(false)
+const refreshing = ref(false)
 const loadingMore = ref(false)
 const error = ref('')
 const gameId = ref('')
 const month = ref('')
 const kind = ref<JournalKind | ''>('')
 const featured = ref(false)
+const view = computed(() => (featured.value ? 'loved' : 'timeline'))
 const sheet = ref<'' | 'game' | 'month' | 'kind'>('')
 const { displayed, closing } = usePanel(sheet)
 const { cue: feedCue, play: pulseFeed } = useCue()
@@ -152,7 +175,32 @@ const gameQuery = ref('')
 const preset = ref('')
 const booted = ref(false)
 const anchor = ref('')
+const scrolled = ref(0)
+const listTop = ref(0)
+const listSmooth = ref(false)
+let holdScroll = false
+function onListScroll(event: { detail?: { scrollTop?: number } }) {
+  if (holdScroll) return
+  scrolled.value = event.detail?.scrollTop || 0
+}
+async function backToTop() {
+  const from = scrolled.value
+  holdScroll = true
+  scrolled.value = 0
+  if (!scrollAreaToTop('.list')) {
+    listSmooth.value = !quietMotion.value
+    listTop.value = from || 1
+    await nextTick()
+    listTop.value = 0
+  }
+  setTimeout(() => {
+    listSmooth.value = false
+    holdScroll = false
+  }, quietMotion.value ? 0 : 280)
+}
 let ticket = 0
+let slowTimer: ReturnType<typeof setTimeout> | undefined
+onUnmounted(() => clearTimeout(slowTimer))
 
 const games = computed(() => listMyGames())
 const visibleGames = computed(() => {
@@ -221,15 +269,19 @@ async function olderMonths() {
   monthCursor.value = result.nextMonthCursor
 }
 
-async function load(reset: boolean, cue = '') {
+async function load(reset: boolean, cue = '', refreshStats = true) {
   const mine = ++ticket
+  clearTimeout(slowTimer)
   if (reset) {
-    loading.value = true
     error.value = ''
-    cursor.value = null
+    if (items.value.length) {
+      slowTimer = setTimeout(() => {
+        if (mine === ticket) refreshing.value = true
+      }, 150)
+    } else loading.value = true
   } else loadingMore.value = true
+  const statsTask = reset && refreshStats ? loadStats().catch(() => undefined) : null
   try {
-    if (reset) await loadStats()
     const page = await listJournals({
       userGameId: gameId.value,
       month: month.value,
@@ -237,12 +289,15 @@ async function load(reset: boolean, cue = '') {
       featured: featured.value,
       cursor: reset ? '' : cursor.value || '',
     })
+    if (statsTask) await statsTask
     if (mine !== ticket) return
-    if (reset) items.value = []
-    const seen = new Set(items.value.map((item) => item.id))
-    items.value = [...items.value, ...page.items.filter((item) => !seen.has(item.id))]
+    if (reset) items.value = page.items
+    else {
+      const seen = new Set(items.value.map((item) => item.id))
+      items.value = [...items.value, ...page.items.filter((item) => !seen.has(item.id))]
+    }
     cursor.value = page.nextCursor
-    if (cue) pulseFeed(cue)
+    if (cue) pulseFeed(cue, 160)
     error.value = ''
   } catch (reason) {
     if (mine !== ticket) return
@@ -251,6 +306,8 @@ async function load(reset: boolean, cue = '') {
     else error.value = message
   } finally {
     if (mine === ticket) {
+      clearTimeout(slowTimer)
+      refreshing.value = false
       loading.value = false
       loadingMore.value = false
     }
@@ -264,7 +321,7 @@ function more() {
 function apply() {
   sheet.value = ''
   anchor.value = ''
-  void load(true, 'filter')
+  void load(true, 'filter', false)
 }
 
 function pickGame(id: string) {
@@ -279,8 +336,10 @@ function pickKind(value: JournalKind | '') {
   kind.value = value
   apply()
 }
-function setFeatured(value: boolean) {
-  featured.value = value
+function setView(value: string) {
+  const next = value === 'loved'
+  if (next === featured.value) return
+  featured.value = next
   apply()
 }
 function resetFilters() {
@@ -349,13 +408,13 @@ function remove(item: JournalRecord) {
 <style scoped>
 @import '../../components/panel-motion.css';
 .screen { height: 100vh; display: flex; flex-direction: column; }
-.page { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12rpx 28rpx 0; }
+.page { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-top: 12rpx; }
+.sheet { box-sizing: border-box; width: 100%; padding: 0 28rpx; }
 .hero, .filters, .stats, .review, .chip { display: flex; align-items: center; }
-.hero { justify-content: space-between; gap: 16rpx; }
+.hero { gap: 16rpx; }
 .hero-copy { flex: 1; min-width: 0; }
 .headline { display: block; font-size: 40rpx; font-weight: 700; }
 .sub, .note { display: block; font-size: 24rpx; }
-.write { flex-shrink: 0; min-height: 80rpx; line-height: 80rpx; padding: 0 28rpx; border-radius: 999rpx; font-size: 28rpx; font-weight: 700; }
 .stats { margin-top: 16rpx; border-radius: 20rpx; padding: 20rpx 8rpx; }
 .stat { flex: 1; min-width: 0; text-align: center; }
 .num, .label { display: block; }
@@ -365,13 +424,31 @@ function remove(item: JournalRecord) {
 .filters { gap: 12rpx; margin-top: 16rpx; }
 .chip { flex: 1; min-width: 0; justify-content: center; gap: 6rpx; min-height: 64rpx; padding: 0 12rpx; border-radius: 999rpx; font-size: 24rpx; }
 .chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.switcher { display: flex; margin-top: 16rpx; padding: 6rpx; border-radius: 999rpx; }
-.seg { flex: 1; min-height: 72rpx; line-height: 72rpx; text-align: center; border-radius: 999rpx; font-size: 28rpx; font-weight: 700; }
+.switcher { margin-top: 16rpx; }
 .review { margin-top: 16rpx; border-radius: 20rpx; padding: 20rpx; gap: 12rpx; }
 .review-title { flex: 1; font-size: 28rpx; font-weight: 700; }
 .review-month, .go, .cal { font-size: 24rpx; }
-.list { flex: 1; height: 0; margin-top: 12rpx; }
-.list-body { padding-bottom: 40rpx; }
+.list { flex: 1; height: 0; }
+.list-body { padding-bottom: calc(180rpx + env(safe-area-inset-bottom)); }
+.fab {
+  position: fixed;
+  right: 36rpx;
+  bottom: calc(32rpx + env(safe-area-inset-bottom));
+  z-index: 20;
+  min-width: 120rpx;
+  height: 88rpx;
+  padding: 0 28rpx;
+  border-radius: 999rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6rpx;
+  box-shadow: 0 12rpx 28rpx rgba(0, 0, 0, 0.28);
+  transition: transform 0.15s ease;
+}
+.fab.pressed { transform: scale(0.92); }
+.fab-plus { font-size: 40rpx; font-weight: 700; line-height: 1; }
+.fab-label { font-size: 26rpx; font-weight: 700; }
 .day { display: block; margin: 16rpx 0 8rpx; font-size: 24rpx; }
 .link { display: inline-block; margin-left: 16rpx; font-weight: 700; }
 .mask { position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 30; display: flex; align-items: flex-end; }

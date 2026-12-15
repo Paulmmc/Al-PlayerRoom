@@ -1,6 +1,6 @@
 import 'reflect-metadata'
 import { randomUUID } from 'crypto'
-import { ArgumentsHost, Catch, ExceptionFilter, Module } from '@nestjs/common'
+import { ArgumentsHost, Catch, ExceptionFilter, HttpException, Module } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common'
 import { FileInterceptor } from '@nestjs/platform-express'
@@ -9,14 +9,18 @@ import { ApiError } from './library'
 import * as library from './library'
 import * as journal from './journal'
 import { currentUser } from './actor'
-import { pool, startDatabase } from './database'
-import { seedCatalog } from './seed'
+import { loadConfig } from './config'
+import { connectDatabase, pool, stopDatabase } from './database'
 
 @Catch()
 class ApiFilter implements ExceptionFilter {
   catch(error: unknown, host: ArgumentsHost) {
     const response = host.switchToHttp().getResponse()
     const traceId = randomUUID()
+    if (error instanceof HttpException) {
+      response.status(error.getStatus()).json(error.getResponse())
+      return
+    }
     const multerCode = (error as { code?: string }).code
     if (multerCode === 'LIMIT_FILE_SIZE') {
       response.status(400).json({ code: 'invalid', message: '单张图片不能超过 10MB', traceId })
@@ -33,6 +37,16 @@ class ApiFilter implements ExceptionFilter {
 
 @Controller()
 class ApiController {
+  @Get('health')
+  async health() {
+    try {
+      await pool.query('SELECT 1')
+    } catch {
+      throw new HttpException({ ok: false }, 503)
+    }
+    return { ok: true }
+  }
+
   @Get('catalog/games')
   catalog(
     @Query('platform') platform?: string,
@@ -200,15 +214,22 @@ class ApiController {
 class AppModule {}
 
 async function bootstrap() {
-  await startDatabase()
-  await seedCatalog()
-  await journal.prepareJournal()
+  const config = loadConfig()
+  await connectDatabase()
   const app = await NestFactory.create(AppModule)
   app.setGlobalPrefix('api/v1')
-  app.enableCors({ origin: true })
+  if (config.origins === true) app.enableCors({ origin: true })
+  else if (config.origins.length) app.enableCors({ origin: config.origins })
   app.useGlobalFilters(new ApiFilter())
-  await app.listen(3000)
-  console.log(`playerroom api http://127.0.0.1:3000/api/v1 user ${currentUser()}`)
+  await app.listen(config.port, config.host)
+  console.log(`playerroom api http://${config.host}:${config.port}/api/v1 user ${currentUser()}`)
+  const close = async () => {
+    await app.close()
+    await stopDatabase()
+    process.exit(0)
+  }
+  process.once('SIGINT', () => { void close() })
+  process.once('SIGTERM', () => { void close() })
 }
 
 bootstrap()

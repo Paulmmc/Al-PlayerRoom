@@ -22,8 +22,9 @@
 </template>
 
 <script setup lang="ts">
+import { nextPhase, releaseSegment } from '../composables/segment-gesture'
 import { quietMotion } from '../composables/useMotion'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import MarkIcon from './MarkIcon.vue'
 import type { ChoiceOption } from './choice-menus'
 
@@ -95,12 +96,19 @@ let origin = 0
 let startX = 0
 let startY = 0
 let fromThumb = false
-let decided = false
-let horizontal = false
+let phase: 'pending' | 'horizontal' | 'vertical' = 'pending'
+let along: number | null = null
 let tracking = false
 let box: { left: number; width: number } | null = null
-let blockClick = false
+let suppressClick = false
+let suppressTimer: ReturnType<typeof setTimeout> | undefined
 let usingPointer = false
+
+watch(quietMotion, (quiet) => {
+  if (!quiet) return
+  grown.value = false
+  floatAt.value = null
+})
 
 function pointOf(event: PointEvent) {
   const touch = event.touches?.[0] || event.changedTouches?.[0]
@@ -140,12 +148,11 @@ function begin(event: PointEvent) {
   startX = point.x
   startY = point.y
   box = { left: rect.left, width: rect.width }
-  decided = false
-  horizontal = false
+  phase = 'pending'
+  along = null
   tracking = true
   fromThumb = local >= start * slot && local < (start + 1) * slot
-  blockClick = true
-  if (fromThumb) {
+  if (fromThumb && !quietMotion.value) {
     grown.value = true
     floatAt.value = start
   }
@@ -160,49 +167,55 @@ function begin(event: PointEvent) {
 }
 
 function move(event: PointEvent) {
-  if (!hasPoint(event) || !tracking || !fromThumb || !box) return
+  if (!hasPoint(event) || !tracking || !box) return
   const point = pointOf(event)
   const dx = point.x - startX
   const dy = point.y - startY
-  if (!decided) {
-    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return
-    decided = true
-    horizontal = Math.abs(dx) > Math.abs(dy)
-    if (!horizontal) {
-      grown.value = false
-      floatAt.value = null
-      fromThumb = false
-      return
-    }
+  phase = nextPhase(phase, dx, dy)
+  if (phase === 'vertical') {
+    grown.value = false
+    floatAt.value = null
+    return
   }
-  if (!horizontal) return
-  const slot = box.width / props.options.length
-  floatAt.value = Math.max(0, Math.min(props.options.length - 1, origin + dx / slot))
+  if (phase !== 'horizontal') return
+  const slot = box.width / Math.max(1, props.options.length)
+  along = Math.max(0, Math.min(props.options.length - 1, origin + dx / slot))
+  if (!quietMotion.value) floatAt.value = along
 }
 
-function finish(event: PointEvent) {
+function settle(event: PointEvent, cancelled: boolean) {
   if (!tracking) return
-  const point = pointOf(event)
-  let landed = origin
-  if (fromThumb && horizontal && floatAt.value != null) {
-    landed = Math.round(floatAt.value)
-  } else if (!fromThumb && box && box.width > 0) {
-    const local = Math.max(0, Math.min(box.width - 1, point.x - box.left))
-    landed = Math.floor(local / (box.width / props.options.length))
-  }
+  const pointed = hasPoint(event)
+  const point = pointed ? pointOf(event) : null
+  const width = box?.width ?? 0
+  const landed = releaseSegment({
+    cancelled: cancelled || !pointed,
+    phase,
+    origin,
+    count: props.options.length,
+    along,
+    local: point && box ? point.x - box.left : null,
+    width,
+  })
   grown.value = false
   floatAt.value = null
   tracking = false
   fromThumb = false
-  horizontal = false
+  phase = 'pending'
+  along = null
   usingPointer = false
+  box = null
+  suppressClick = true
+  clearTimeout(suppressTimer)
+  suppressTimer = setTimeout(() => { suppressClick = false }, 50)
   const next = props.options[landed]
-  if (next && landed !== origin) emit('pick', next.value)
+  if (!cancelled && next && landed !== origin) emit('pick', next.value)
 }
 
 function onItemClick(index: number) {
-  if (blockClick) {
-    blockClick = false
+  if (suppressClick) {
+    suppressClick = false
+    clearTimeout(suppressTimer)
     return
   }
   const next = props.options[index]
@@ -216,33 +229,32 @@ function bind(el: HTMLElement) {
     begin(event as PointEvent)
   }
   const onMove = (event: PointerEvent) => move(event as PointEvent)
-  const up = (event: PointerEvent) => {
-    if (!hasPoint(event as PointEvent)) return
-    finish(event as PointEvent)
-  }
+  const up = (event: PointerEvent) => settle(event as PointEvent, false)
+  const cancel = (event: PointerEvent) => settle(event as PointEvent, true)
   const touchStart = (event: TouchEvent) => {
     if (usingPointer) return
     begin(event as unknown as PointEvent)
   }
   const touchMove = (event: TouchEvent) => move(event as unknown as PointEvent)
-  const touchEnd = (event: TouchEvent) => finish(event as unknown as PointEvent)
+  const touchEnd = (event: TouchEvent) => settle(event as unknown as PointEvent, false)
+  const touchCancel = (event: TouchEvent) => settle(event as unknown as PointEvent, true)
   el.addEventListener('pointerdown', down)
   el.addEventListener('pointermove', onMove)
   el.addEventListener('pointerup', up)
-  el.addEventListener('pointercancel', up)
+  el.addEventListener('pointercancel', cancel)
   el.addEventListener('touchstart', touchStart, { passive: true })
   el.addEventListener('touchmove', touchMove, { passive: true })
   el.addEventListener('touchend', touchEnd)
-  el.addEventListener('touchcancel', touchEnd)
+  el.addEventListener('touchcancel', touchCancel)
   return () => {
     el.removeEventListener('pointerdown', down)
     el.removeEventListener('pointermove', onMove)
     el.removeEventListener('pointerup', up)
-    el.removeEventListener('pointercancel', up)
+    el.removeEventListener('pointercancel', cancel)
     el.removeEventListener('touchstart', touchStart)
     el.removeEventListener('touchmove', touchMove)
     el.removeEventListener('touchend', touchEnd)
-    el.removeEventListener('touchcancel', touchEnd)
+    el.removeEventListener('touchcancel', touchCancel)
   }
 }
 
@@ -254,6 +266,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  clearTimeout(suppressTimer)
   unbind()
 })
 </script>

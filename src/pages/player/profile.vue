@@ -1,6 +1,6 @@
 <template>
-  <view class="screen" :style="screenStyle">
-  <SubNav title="设置" />
+  <view class="screen" :class="motionClass" :style="screenStyle">
+  <SubNav title="设置" manual @back="leave" />
   <view v-if="player" class="page">
     <view class="header">
       <view class="avatar" :style="{ backgroundColor: theme.accent }">
@@ -23,7 +23,8 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { onLoad, onShow } from '@dcloudio/uni-app'
+import { onBackPress, onLoad, onShow } from '@dcloudio/uni-app'
+import { useRootPageMotion } from '../../composables/useRootPageMotion'
 import {
   CURRENT_PLAYER_ID,
   getMe,
@@ -33,7 +34,9 @@ import {
 import type { Player } from '../../types/catalog'
 import SubNav from '../../components/SubNav.vue'
 import AppearanceSheet from '../../components/AppearanceSheet.vue'
-import { appearanceTheme, openAppearance } from '../../services/appearance'
+import { appearanceOpen, appearanceTheme, closeAppearance, openAppearance } from '../../services/appearance'
+import { closeSettingsPage } from '../../services/root-transition'
+const { motionClass } = useRootPageMotion('profile')
 const player = ref<Player | undefined>()
 const theme = appearanceTheme
 const screenStyle = computed(() => ({
@@ -62,6 +65,19 @@ onLoad((query) => {
 
 onShow(() => {
   refresh(pageId)
+})
+
+function leave() {
+  if (appearanceOpen.value) {
+    closeAppearance()
+    return
+  }
+  closeSettingsPage()
+}
+
+onBackPress(() => {
+  leave()
+  return true
 })
 
 </script>

@@ -80,6 +80,7 @@
   <view v-else class="page empty" :style="{ background: theme.pageBg }">
     <text class="empty-text">游戏不存在</text>
   </view>
+  <BackTop v-if="game" :distance="distance" @top="toTop" />
   <view v-if="sealed" class="overlay seal-overlay" @wheel.prevent @touchmove.stop.prevent @click.self="dismissSeal">
     <view class="seal-panel" role="dialog" aria-modal="true" aria-label="已收进封盘库" :style="{ background: theme.cardBg, color: theme.text }">
       <view class="stamp" :class="{ stamping: !quietMotion }" :style="{ color: theme.accent }">
@@ -99,6 +100,8 @@
 import { computed, nextTick, onUnmounted, ref } from 'vue'
 import { quietMotion } from '../../composables/useMotion'
 import { onBackPress, onHide, onLoad, onShow } from '@dcloudio/uni-app'
+import BackTop from '../../components/BackTop.vue'
+import { usePageOffset } from '../../composables/usePageOffset'
 import JournalCard from '../../components/JournalCard.vue'
 import PlanSheet from '../../components/PlanSheet.vue'
 import { mediaUrl } from '../../services/api'
@@ -121,6 +124,7 @@ import { journalState, openJournalMenu } from '../../services/journal-state'
 import { shanghaiToday } from '../../services/journal-date'
 import type { Game, JournalEntry, JournalRecord } from '../../types/catalog'
 
+const { distance, toTop } = usePageOffset()
 const gameId = ref('')
 const game = ref<Game | undefined>()
 const note = ref('')

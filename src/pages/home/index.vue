@@ -8,12 +8,12 @@
       :style="{ background: theme.tabBg }"
       @pointerdown="onSegPointerDown('platform', $event)"
       @pointermove="onSegMove"
-      @pointerup="onSegUp"
-      @pointercancel="onSegUp"
-      @touchstart="onSegTouchStart('platform', $event)"
-      @touchmove="onSegMove"
-      @touchend="onSegUp"
-      @touchcancel="onSegUp"
+          @pointerup="onSegUp"
+          @pointercancel="onSegCancel"
+          @touchstart="onSegTouchStart('platform', $event)"
+          @touchmove="onSegMove"
+          @touchend="onSegUp"
+          @touchcancel="onSegCancel"
     >
       <view class="seg-thumb" :class="{ grown: grownSeg === 'platform' }" :style="platformThumbStyle" />
       <view
@@ -70,11 +70,11 @@
           @pointerdown="onSegPointerDown('view', $event)"
           @pointermove="onSegMove"
           @pointerup="onSegUp"
-          @pointercancel="onSegUp"
+          @pointercancel="onSegCancel"
           @touchstart="onSegTouchStart('view', $event)"
           @touchmove="onSegMove"
           @touchend="onSegUp"
-          @touchcancel="onSegUp"
+          @touchcancel="onSegCancel"
         >
           <view class="seg-thumb" :class="{ grown: grownSeg === 'view' }" :style="viewThumbStyle" />
           <view class="seg-item" @click.stop="onItemClick('view', 0)">
@@ -171,6 +171,7 @@
     </view>
   </view>
 
+    <BackTop :distance="distance" @top="toTop" />
     <view
       class="fab"
       :style="{ background: theme.accent, color: fabTextColor }"
@@ -190,9 +191,13 @@
 </template>
 
 <script setup lang="ts">
+import BackTop from '../../components/BackTop.vue'
+import { usePageOffset } from '../../composables/usePageOffset'
+import { nextPhase, releaseSegment } from '../../composables/segment-gesture'
 import { quietMotion, useCue } from '../../composables/useMotion'
 const { cue: resultsMotion, play: animateResults } = useCue()
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+const { distance, toTop } = usePageOffset()
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import NavMenu from '../../components/NavMenu.vue'
 import MarkIcon from '../../components/MarkIcon.vue'
@@ -353,7 +358,7 @@ function scopeTextStyle(item: PlatformScope) {
 function segTextStyle(mode: 'icons' | 'list') {
   const on = (segHighlight('view') === 0 ? 'icons' : 'list') === mode
   return {
-    color: on ? theme.value.text : theme.value.muted,
+    color: on ? theme.value.tabActiveText : theme.value.muted,
     fontWeight: on ? 600 : 400,
   }
 }
@@ -405,7 +410,7 @@ async function refresh() {
 function selectFilter(value: typeof shelfFilter.value) {
   if (value === shelfFilter.value) return
   shelfFilter.value = value
-  animateResults('pr-fade', 170)
+  animateResults('pr-fade', 160)
 }
 
 function selectScope(item: PlatformScope) {
@@ -432,7 +437,7 @@ function commitSeg(id: SegId, index: number) {
     selectScope(scopes[next].value)
     return
   }
-  animateResults('pr-fade', 170)
+  animateResults('pr-fade', 160)
   viewMode.value = next === 0 ? 'icons' : 'list'
 }
 
@@ -455,11 +460,18 @@ let segOrigin = 0
 let segStartX = 0
 let segStartY = 0
 let segFromThumb = false
-let segDecided = false
-let segHorizontal = false
+let segPhase: 'pending' | 'horizontal' | 'vertical' = 'pending'
+let segAlong: number | null = null
 let segBox: { left: number; width: number } | null = null
-let blockClick = false
+let suppressClick = false
+let suppressTimer: ReturnType<typeof setTimeout> | undefined
 let usingPointer = false
+
+watch(quietMotion, (quiet) => {
+  if (!quiet) return
+  grownSeg.value = null
+  segFloat.value = {}
+})
 
 function eventPoint(event: PointEvent) {
   const touch = event.touches?.[0] || event.changedTouches?.[0]
@@ -502,11 +514,10 @@ function beginSeg(id: SegId, event: PointEvent) {
   segStartX = point.x
   segStartY = point.y
   segBox = box
-  segDecided = false
-  segHorizontal = false
+  segPhase = 'pending'
+  segAlong = null
   segFromThumb = local >= origin * slot && local < (origin + 1) * slot
-  blockClick = true
-  if (segFromThumb) {
+  if (segFromThumb && !quietMotion.value) {
     grownSeg.value = id
     segFloat.value = { ...segFloat.value, [id]: origin }
   }
@@ -544,6 +555,7 @@ const nativeSegs: Array<{
   down: (event: PointerEvent) => void
   move: (event: PointerEvent) => void
   up: (event: PointerEvent) => void
+  cancel: (event: PointerEvent) => void
 }> = []
 
 function bindNativeSegs() {
@@ -559,90 +571,95 @@ function bindNativeSegs() {
     }
     const move = (event: PointerEvent) => onSegMove(event)
     const up = (event: PointerEvent) => onSegUp(event)
+    const cancel = (event: PointerEvent) => onSegCancel(event)
     el.addEventListener('pointerdown', down)
     el.addEventListener('pointermove', move)
     el.addEventListener('pointerup', up)
-    el.addEventListener('pointercancel', up)
-    nativeSegs.push({ el, down, move, up })
+    el.addEventListener('pointercancel', cancel)
+    nativeSegs.push({ el, down, move, up, cancel })
   })
 }
 
 function unbindNativeSegs() {
-  nativeSegs.forEach(({ el, down, move, up }) => {
+  nativeSegs.forEach(({ el, down, move, up, cancel }) => {
     el.removeEventListener('pointerdown', down)
     el.removeEventListener('pointermove', move)
     el.removeEventListener('pointerup', up)
-    el.removeEventListener('pointercancel', up)
+    el.removeEventListener('pointercancel', cancel)
   })
+  clearTimeout(suppressTimer)
   nativeSegs.length = 0
 }
 
 onMounted(bindNativeSegs)
 onUnmounted(unbindNativeSegs)
 
+function clearSegMotion(id: SegId) {
+  grownSeg.value = null
+  const next = { ...segFloat.value }
+  delete next[id]
+  segFloat.value = next
+}
+
 function onSegMove(event: PointerEvent | TouchEvent) {
   const raw = event as unknown as PointEvent
-  if (!hasPoint(raw)) return
-  if (!segKey || !segFromThumb || !segBox) return
+  if (!hasPoint(raw) || !segKey || !segBox) return
   const point = eventPoint(raw)
   const dx = point.x - segStartX
   const dy = point.y - segStartY
-  if (!segDecided) {
-    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return
-    segDecided = true
-    segHorizontal = Math.abs(dx) > Math.abs(dy)
-    if (!segHorizontal) {
-      grownSeg.value = null
-      const next = { ...segFloat.value }
-      delete next[segKey]
-      segFloat.value = next
-      segFromThumb = false
-      return
-    }
+  segPhase = nextPhase(segPhase, dx, dy)
+  if (segPhase === 'vertical') {
+    clearSegMotion(segKey)
+    return
   }
-  if (!segHorizontal) return
-  const slot = segBox.width / segCount(segKey)
-  const next = Math.max(0, Math.min(segCount(segKey) - 1, segOrigin + dx / slot))
-  segFloat.value = { ...segFloat.value, [segKey]: next }
+  if (segPhase !== 'horizontal') return
+  const count = segCount(segKey)
+  const slot = segBox.width / count
+  segAlong = Math.max(0, Math.min(count - 1, segOrigin + dx / slot))
+  if (!quietMotion.value) segFloat.value = { ...segFloat.value, [segKey]: segAlong }
 }
 
-function finishSeg(event: PointEvent) {
+function finishSeg(event: PointEvent, cancelled: boolean) {
   if (!segKey) return
   const id = segKey
   const origin = segOrigin
-  const fromThumb = segFromThumb
-  const horizontal = segHorizontal
-  const point = eventPoint(event)
-  let landed = origin
-  if (fromThumb && horizontal && segFloat.value[id] != null) {
-    landed = Math.round(segFloat.value[id] as number)
-  } else if (!fromThumb) {
-    const box = segBox
-    if (box && box.width > 0) {
-      const local = Math.max(0, Math.min(box.width - 1, point.x - box.left))
-      landed = Math.floor(local / (box.width / segCount(id)))
-    }
-  }
-  const nextFloat = { ...segFloat.value }
-  delete nextFloat[id]
-  segFloat.value = nextFloat
-  grownSeg.value = null
+  const pointed = hasPoint(event)
+  const point = pointed ? eventPoint(event) : null
+  const width = segBox?.width ?? 0
+  const landed = releaseSegment({
+    cancelled: cancelled || !pointed,
+    phase: segPhase,
+    origin,
+    count: segCount(id),
+    along: segAlong,
+    local: point && segBox ? point.x - segBox.left : null,
+    width,
+  })
+  clearSegMotion(id)
   segKey = null
   segFromThumb = false
-  segHorizontal = false
+  segPhase = 'pending'
+  segAlong = null
+  segBox = null
   usingPointer = false
-  if (landed !== origin) commitSeg(id, landed)
+  suppressClick = true
+  clearTimeout(suppressTimer)
+  suppressTimer = setTimeout(() => { suppressClick = false }, 50)
+  if (!cancelled && landed !== origin) commitSeg(id, landed)
 }
 
 function onSegUp(event: PointerEvent | TouchEvent) {
-  const raw = event as unknown as PointEvent
-  if (!hasPoint(raw)) return
-  finishSeg(raw)
+  finishSeg(event as unknown as PointEvent, false)
+}
+
+function onSegCancel(event: PointerEvent | TouchEvent) {
+  finishSeg(event as unknown as PointEvent, true)
 }
 
 function onItemClick(id: SegId, index: number) {
-  if (blockClick) {
-    blockClick = false
+  if (suppressClick) {
+    suppressClick = false
+    clearTimeout(suppressTimer)
     return
   }
   commitSeg(id, index)

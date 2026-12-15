@@ -1,9 +1,9 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { quietMotion } from './useMotion'
-import { attachCover, consumeRootEnter, finishCover, type RootPage } from '../services/root-transition'
+import { attachCover, consumeRootEnter, finishCover, type CoverPage } from '../services/root-transition'
 
-/** 四个主页面切换时，新界面从右侧盖住还留在底下的上一界面。减少动态效果时不播，之后打开也不补播。 */
-export function useRootPageMotion(page: RootPage) {
+/** 主页面和设置切换时，新界面从右侧盖住还留在底下的上一界面。减少动态效果时不播，之后打开也不补播。 */
+export function useRootPageMotion(page: CoverPage) {
   const enter = ref(consumeRootEnter(page) && !quietMotion.value)
   let stop = () => {}
   watch(quietMotion, (quiet) => {
@@ -17,7 +17,10 @@ export function useRootPageMotion(page: RootPage) {
       return
     }
     if (typeof document === 'undefined') {
-      const timer = setTimeout(finishCover, 420)
+      const timer = setTimeout(() => {
+        enter.value = false
+        finishCover()
+      }, 420)
       stop = () => clearTimeout(timer)
       return
     }
@@ -30,6 +33,7 @@ export function useRootPageMotion(page: RootPage) {
     const done = (event?: Event) => {
       if (event && (event as AnimationEvent).animationName !== 'root-enter-right') return
       stop()
+      enter.value = false
       finishCover()
     }
     const timer = setTimeout(done, 700)

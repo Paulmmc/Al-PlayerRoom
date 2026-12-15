@@ -2,104 +2,99 @@
   <view class="screen" :class="motionClass" :style="screenStyle">
     <NavMenu title="游玩排期" current="schedule" />
     <view class="page">
-      <view class="controls">
-        <SlidePick :options="views" :value="view" v-bind="pickColors" @pick="switchView" />
-        <view class="date-nav">
-          <template v-if="view === 'week'">
-            <button class="arrow" aria-label="上一周" @click="shiftWeek(-7)">‹</button>
-            <picker mode="date" :value="dateInputText(selectedDay)" @change="selectDate($event.detail.value)"><view class="month">{{ monthLabel }}</view></picker>
-            <button class="arrow" aria-label="下一周" @click="shiftWeek(7)">›</button>
-          </template>
-          <picker v-else class="jump" mode="date" :value="dateInputText(today)" @change="jumpDate($event.detail.value)"><view>▦ 跳到日期</view></picker>
-          <button class="today" @click="goToday">今天</button>
-          <button class="today" @click="openYear">全年概览</button>
-        </view>
-        <view v-if="view === 'week'" class="week">
-          <view v-for="day in weekDays" :key="day" class="week-day" :class="{ selected: day === selectedDay }" @click="selectDay(day)">
-            <text class="weekday">{{ weekdays[(new Date(day).getDay() + 6) % 7] }}</text>
-            <text class="day-number" :class="{ 'is-today': day === today }">{{ new Date(day).getDate() }}</text>
-            <text class="day-count">{{ counts.get(day) || '—' }}</text>
+      <scroll-view class="list" scroll-y :scroll-top="scrollTop" :scroll-with-animation="listSmooth" :scroll-into-view="scrollTarget" @scroll="onScroll">
+        <view class="sheet">
+          <view class="controls">
+            <SlidePick :options="views" :value="view" v-bind="pickColors" @pick="switchView" />
+            <view class="date-nav">
+              <template v-if="view === 'week'">
+                <button class="arrow" aria-label="上一周" @click="shiftWeek(-7)">‹</button>
+                <picker mode="date" :value="dateInputText(selectedDay)" @change="selectDate($event.detail.value)"><view class="month">{{ monthLabel }}</view></picker>
+                <button class="arrow" aria-label="下一周" @click="shiftWeek(7)">›</button>
+              </template>
+              <picker v-else class="jump" mode="date" :value="dateInputText(today)" @change="jumpDate($event.detail.value)"><view>▦ 跳到日期</view></picker>
+              <button class="today" @click="goToday">今天</button>
+              <button class="today" @click="openYear">全年概览</button>
+            </view>
+            <view v-if="view === 'week'" class="week">
+              <view v-for="day in weekDays" :key="day" class="week-day" :class="{ selected: day === selectedDay }" @click="selectDay(day)">
+                <text class="weekday">{{ weekdays[(new Date(day).getDay() + 6) % 7] }}</text>
+                <text class="day-number" :class="{ 'is-today': day === today }">{{ new Date(day).getDate() }}</text>
+                <text class="day-count">{{ counts.get(day) || '—' }}</text>
+              </view>
+            </view>
+            <SlidePick :options="filters" :value="filter" v-bind="pickColors" @pick="setFilter" />
+            <text class="load-summary">今天待玩 {{ loadSummary.todayOpen }} 条 · 未来待玩 {{ loadSummary.futureOpen }} 条</text>
           </view>
-        </view>
-        <SlidePick :options="filters" :value="filter" v-bind="pickColors" @pick="setFilter" />
-        <text class="load-summary">今天待玩 {{ loadSummary.todayOpen }} 条 · 未来待玩 {{ loadSummary.futureOpen }} 条</text>
-      </view>
-      <scroll-view class="list" scroll-y :scroll-top="scrollTop" :scroll-into-view="scrollTarget" @scroll="onScroll">
-        <view class="list-content" :class="dayMotion">
-          <ScheduleDay
-            v-for="day in visibleDays"
-            :key="day"
-            :day-id="dayId(day)"
-            :label="dayLabel(day)"
-            :rows="rowsOn(day)"
-            :added-plan="addedPlan" :completed-plan="completedPlan" :play-busy-id="playBusy"
-            :task-busy-key="taskBusy"
-            :date-busy-id="dateBusy"
-            :removing-id="removing"
-            :composers="composers"
-            :editors="editors"
-            @open="openGame"
-            @remove="remove"
-            @date="changeDate"
-            @task="toggleTask"
-            @menu="taskMenu"
-            @remove-task="deleteTask"
-            @edit-text="beginEdit"
-            @editor-input="setEditorText"
-            @save-edit="saveEdit"
-            @cancel-edit="cancelEdit"
-            @compose="beginCompose"
-            @composer-input="setComposerText"
-            @submit="submitCompose"
-            @cancel="cancelCompose"
-            @play="markPlayed"
-          />
-          <view v-if="view === 'week' && !rowsOn(selectedDay).length" class="empty">
-            <text>{{ weekEmpty }}</text>
-            <button v-if="!counts.get(selectedDay)" class="link" @click="openCreate">安排游玩</button>
-          </view>
-          <template v-if="view === 'all'">
-            <text v-if="!upcoming.length" class="empty">{{ emptyUpcoming }}</text>
-            <button v-if="upcoming.length > futureLimit" class="load" @click="futureLimit += 14">加载更多</button>
-            <view id="future-end" />
-            <button v-if="past.length" id="history-heading" class="history" @click="historyOpen = !historyOpen">之前的安排 {{ pastCount }} {{ historyOpen ? '⌃' : '⌄' }}</button>
-            <template v-if="historyOpen">
-              <ScheduleDay
-                v-for="day in past.slice(0, pastLimit)"
-                :key="day"
-                :day-id="dayId(day)"
-                :label="dayLabel(day)"
-                :rows="rowsOn(day)"
-                :added-plan="addedPlan" :completed-plan="completedPlan" :play-busy-id="playBusy"
-                :task-busy-key="taskBusy"
-                :date-busy-id="dateBusy"
-                :removing-id="removing"
-                :composers="composers"
-                :editors="editors"
-                @open="openGame"
-                @remove="remove"
-                @date="changeDate"
-                @task="toggleTask"
-                @menu="taskMenu"
-                @remove-task="deleteTask"
-                @edit-text="beginEdit"
-                @editor-input="setEditorText"
-                @save-edit="saveEdit"
-                @cancel-edit="cancelEdit"
-                @compose="beginCompose"
-                @composer-input="setComposerText"
-                @submit="submitCompose"
-                @cancel="cancelCompose"
-                @play="markPlayed"
-              />
-              <button v-if="past.length > pastLimit" class="load" @click="pastLimit += 14">加载更多历史安排</button>
-              <view id="history-end" />
+          <view class="list-content" :class="[dayMotion, listCue]">
+            <ScheduleDay
+              v-for="day in visibleDays"
+              :key="day"
+              :day-id="dayId(day)"
+              :label="dayLabel(day)"
+              :rows="rowsOn(day)"
+              v-bind="dayState"
+              @open="openGame"
+              @remove="remove"
+              @date="changeDate"
+              @task="toggleTask"
+              @menu="taskMenu"
+              @remove-task="deleteTask"
+              @edit-text="beginEdit"
+              @editor-input="setEditorText"
+              @save-edit="saveEdit"
+              @cancel-edit="cancelEdit"
+              @compose="beginCompose"
+              @composer-input="setComposerText"
+              @submit="submitCompose"
+              @cancel="cancelCompose"
+              @play="markPlayed"
+              :cards-motion="!listCue"
+            />
+            <view v-if="view === 'week' && !rowsOn(selectedDay).length" class="empty">
+              <text>{{ weekEmpty }}</text>
+              <button v-if="!counts.get(selectedDay)" class="link" @click="openCreate">安排游玩</button>
+            </view>
+            <template v-if="view === 'all'">
+              <text v-if="!upcoming.length" class="empty">{{ emptyUpcoming }}</text>
+              <button v-if="upcoming.length > futureLimit" class="load" @click="futureLimit += 14">加载更多</button>
+              <view id="future-end" />
+              <button v-if="past.length" id="history-heading" class="history" @click="historyOpen = !historyOpen">之前的安排 {{ pastCount }} {{ historyOpen ? '⌃' : '⌄' }}</button>
+              <template v-if="historyOpen">
+                <ScheduleDay
+                  v-for="day in historyDays"
+                  :key="day"
+                  :day-id="dayId(day)"
+                  :label="dayLabel(day)"
+                  :rows="rowsOn(day)"
+                  v-bind="dayState"
+                  @open="openGame"
+                  @remove="remove"
+                  @date="changeDate"
+                  @task="toggleTask"
+                  @menu="taskMenu"
+                  @remove-task="deleteTask"
+                  @edit-text="beginEdit"
+                  @editor-input="setEditorText"
+                  @save-edit="saveEdit"
+                  @cancel-edit="cancelEdit"
+                  @compose="beginCompose"
+                  @composer-input="setComposerText"
+                  @submit="submitCompose"
+                  @cancel="cancelCompose"
+                  @play="markPlayed"
+                  :cards-motion="!listCue"
+                />
+                <button v-if="past.length > pastLimit" class="load" @click="pastLimit += 14">加载更多历史安排</button>
+                <view id="history-end" />
+              </template>
             </template>
-          </template>
-          <button v-if="view === 'week' && pastOpenCount" class="history" @click="showPastOpen">过去未玩的安排 {{ pastOpenCount }}　›</button>
+            <button v-if="view === 'week' && pastOpenCount" class="history" @click="showPastOpen">过去未玩的安排 {{ pastOpenCount }}　›</button>
+          </view>
         </view>
       </scroll-view>
     </view>
+    <BackTop :distance="scrolled" :raised="!!undo" @top="backToTop" />
     <button class="fab" :class="{ still: quietMotion }" @click="openCreate">＋ 排一期</button>
     <view v-if="undo" class="undo"><text>{{ undo.text }}</text><button @click="undoLast">撤销</button></view>
     <PlanSheet v-if="sheet" ref="planSheet" :initial-date="sheet.at" :game-id="sheet.gameId" @close="sheet = null" @saved="saved" />
@@ -107,8 +102,30 @@
 </template>
 
 <script setup lang="ts">
+import { computed, nextTick, onUnmounted, ref } from 'vue';
+import { onBackPress, onHide, onLoad, onShow } from '@dcloudio/uni-app';
+import BackTop from '../../components/BackTop.vue';
+import NavMenu from '../../components/NavMenu.vue';
+import SlidePick from '../../components/SlidePick.vue';
+import PlanSheet from '../../components/PlanSheet.vue';
+import ScheduleDay from '../../components/ScheduleDay.vue';
+import { isStoredGame } from '../../composables/usePlanRangeForm';
 import { useCue, quietMotion } from '../../composables/useMotion';
+import { scrollAreaToTop } from '../../composables/usePageOffset';
+import { useRootPageMotion } from '../../composables/useRootPageMotion';
+import { addPlanTask, dateInputText, listMyGames, localMidnight, newerPlanFirst, parseDateInput, reloadFromStorage, removePlanTask, removePlayPlan, reschedulePlayPlan, restorePlayPlan, setPlanPlayed, setPlanTask, updatePlanTaskText } from '../../services/catalog';
+import { appearanceTheme } from '../../services/appearance';
+import { scheduleLoadSummary } from '../../services/play-summary';
+import { consumeCreateDay, consumeWeekDay } from '../../services/schedule-intent';
+import type { Game, PlanTask, PlayPlan } from '../../types/catalog';
+
+type Composer = { text: string; key: string; saving: boolean };
+type Editor = { taskId: string; text: string; saving: boolean };
+type Row = { game: Game; plan: PlayPlan };
+type View = 'week' | 'all';
+
 const { cue: dayMotion, play: slideDay } = useCue();
+const { cue: listCue, play: playList } = useCue();
 const { cue: completedPlan, play: celebrate, clear: stopCelebration } = useCue();
 const { cue: addedPlan, play: highlightAdded, clear: stopHighlight } = useCue();
 let visit = 0;
@@ -128,26 +145,6 @@ function completionCheck(row: Row) {
     if (rowsOn(updated.at).some(item => item.plan.id === updated.id)) celebrate(updated.id, 400);
   };
 }
-import { computed, nextTick, onUnmounted, ref } from 'vue';
-import { onBackPress, onHide, onLoad, onShow } from '@dcloudio/uni-app';
-import NavMenu from '../../components/NavMenu.vue';
-import SlidePick from '../../components/SlidePick.vue';
-import PlanSheet from '../../components/PlanSheet.vue';
-import ScheduleDay from '../../components/ScheduleDay.vue';
-import { isStoredGame } from '../../composables/usePlanRangeForm';
-import { useRootPageMotion } from '../../composables/useRootPageMotion';
-import { addPlanTask, dateInputText, listMyGames, localMidnight, newerPlanFirst, parseDateInput, reloadFromStorage, removePlanTask, removePlayPlan, reschedulePlayPlan, restorePlayPlan, setPlanPlayed, setPlanTask, updatePlanTaskText } from '../../services/catalog';
-import { appearanceTheme } from '../../services/appearance';
-import { scheduleLoadSummary } from '../../services/play-summary';
-import { consumeCreateDay, consumeWeekDay } from '../../services/schedule-intent';
-import type { Game, PlanTask, PlayPlan } from '../../types/catalog';
-type Composer = { text: string; key: string; saving: boolean };
-type Editor = { taskId: string; text: string; saving: boolean };
-type Row = {
-  game: Game;
-  plan: PlayPlan;
-};
-type View = 'week' | 'all';
 const { motionClass } = useRootPageMotion('schedule');
 const theme = appearanceTheme;
 const screenStyle = computed(() => {
@@ -180,6 +177,8 @@ const futureLimit = ref(14);
 const pastLimit = ref(14);
 const historyOpen = ref(false);
 const scrollTop = ref(0);
+const scrolled = ref(0);
+const listSmooth = ref(false);
 const scrollTarget = ref('');
 const positions: Record<View, number> = { week: 0, all: 0 };
 const sheet = ref<{
@@ -193,6 +192,16 @@ const dateBusy = ref('');
 const removing = ref('');
 const composers = ref<Record<string, Composer>>({});
 const editors = ref<Record<string, Editor>>({});
+const dayState = computed(() => ({
+  addedPlan: addedPlan.value,
+  completedPlan: completedPlan.value,
+  playBusyId: playBusy.value,
+  taskBusyKey: taskBusy.value,
+  dateBusyId: dateBusy.value,
+  removingId: removing.value,
+  composers: composers.value,
+  editors: editors.value,
+}));
 const lanes = new Map<string, Promise<void>>();
 const undo = ref<{
   text: string;
@@ -230,6 +239,7 @@ const grouped = computed(() => {
 const upcoming = computed(() => [...grouped.value.keys()].filter((day) => day >= today.value).sort((a, b) => a - b));
 const past = computed(() => [...grouped.value.keys()].filter((day) => day < today.value).sort((a, b) => b - a));
 const visibleDays = computed(() => view.value === 'week' ? [selectedDay.value] : upcoming.value.slice(0, futureLimit.value));
+const historyDays = computed(() => past.value.slice(0, pastLimit.value));
 const pastCount = computed(() => past.value.reduce((count, day) => count + rowsOn(day).length, 0));
 const pastOpenCount = computed(() => allRows.value.filter((row) => row.plan.at < today.value && !row.plan.played).length);
 const weekDays = computed(() => {
@@ -297,11 +307,17 @@ function writePlayed(gameId: string, planId: string, played: boolean, tasks?: { 
     };
   });
 }
+let holdScroll = false;
 function onScroll(event: {
   detail: {
     scrollTop: number;
   };
-}) { positions[view.value] = event.detail.scrollTop; }
+}) {
+  if (holdScroll) return;
+  const top = event.detail.scrollTop;
+  positions[view.value] = top;
+  scrolled.value = top;
+}
 async function setScroll(top: number) {
   scrollTarget.value = '';
   scrollTop.value = positions[view.value];
@@ -322,6 +338,21 @@ async function switchView(value: string) {
   await nextTick();
   setScroll(positions[value]);
 }
+async function backToTop() {
+  const from = scrolled.value;
+  holdScroll = true;
+  scrolled.value = 0;
+  if (!scrollAreaToTop('.list')) {
+    listSmooth.value = !quietMotion.value;
+    scrollTop.value = from || 1;
+    await nextTick();
+    scrollTop.value = 0;
+  }
+  setTimeout(() => {
+    listSmooth.value = false;
+    holdScroll = false;
+  }, quietMotion.value ? 0 : 280);
+}
 function selectDay(day: number) {
   if (day !== selectedDay.value) slideDay(day > selectedDay.value ? 'pr-next' : 'pr-prev', 180);
   selectedDay.value = day;
@@ -334,9 +365,11 @@ function selectDate(text: string) {
 }
 function shiftWeek(offset: number) { selectDay(shiftDay(selectedDay.value, offset)); }
 function setFilter(value: string) {
+  if (value === filter.value) return;
   filter.value = value;
   futureLimit.value = 14;
   pastLimit.value = 14;
+  if (!quietMotion.value) playList('pr-fade', 160);
   setScroll(0);
 }
 async function jumpDate(text: string) {
@@ -680,12 +713,15 @@ onLoad((query) => {
 });
 onShow(async () => {
   const landing = consumeWeekDay();
-  const createAt = consumeCreateDay();
+  const create = consumeCreateDay();
   await refresh();
-  if (landing != null || createAt != null) {
+  if (landing != null || create) {
     view.value = 'week';
-    selectedDay.value = createAt ?? landing ?? selectedDay.value;
-    if (createAt != null) sheet.value = { at: createAt };
+    selectedDay.value = create?.day ?? landing ?? selectedDay.value;
+    if (create) {
+      const game = library.value.find(item => item.id === create.gameId && !item.onShelf);
+      sheet.value = { at: create.day, gameId: game?.id };
+    }
     hidden = false;
     detailDay = null;
     await nextTick();
@@ -834,6 +870,14 @@ button::after {
   flex: 1;
   height: 0;
   min-height: 0;
+}
+
+.list :deep(.uni-scroll-view) {
+  scrollbar-gutter: stable;
+}
+
+.sheet {
+  width: 100%;
 }
 
 .list-content {
