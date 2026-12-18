@@ -1,11 +1,13 @@
 <template>
   <view class="page" :style="{ background: theme.pageBg, color: theme.text }">
-    <view class="bar" :style="{ paddingTop: statusBar + 'px', background: theme.navBg, color: navColor }">
+    <view class="bar-slot" :style="{ height: (statusBar + 44) + 'px' }">
+    <view class="bar pr-topbar" :style="{ paddingTop: statusBar + 'px', background: theme.navBg, color: navColor }">
       <text class="side" @click="requestClose">取消</text>
       <text class="title">{{ entryId ? '编辑手账' : '记一笔' }}</text>
       <view class="side right">
         <view class="save" :style="saveStyle" @click="save">{{ saving ? '保存中' : '保存' }}</view>
       </view>
+    </view>
     </view>
     <view v-if="blocked" class="blocked">
       <text>{{ blocked }}</text>
@@ -82,6 +84,7 @@ import { onBackPress, onHide, onLoad, onUnload } from '@dcloudio/uni-app'
 import { mediaUrl } from '../../services/api'
 import type { ApiFailure } from '../../services/api'
 import { appearanceTheme } from '../../services/appearance'
+import { isSealed, openGames, sealedJournalMessage } from '../../services/seal'
 import { createJournal, getJournal, listMyGames, patchJournal, platformLabel, reloadFromStorage } from '../../services/catalog'
 import { JOURNAL_KINDS, countPoints, journalDateLabel, shanghaiToday } from '../../services/journal-date'
 import { clearJournalDraft, journalState, readJournalDraft, writeJournalDraft } from '../../services/journal-state'
@@ -129,7 +132,7 @@ try {
 
 const points = computed(() => countPoints(text.value))
 const canSave = computed(() => {
-  if (saving.value || blocked.value || choosing.value || !gameId.value) return false
+  if (saving.value || blocked.value || choosing.value || !gameId.value || isSealed(selected.value)) return false
   if (images.value.some((image) => image.status !== 'done')) return false
   const body = text.value.replace(/^\s+|\s+$/g, '')
   return Boolean(body || images.value.length)
@@ -146,9 +149,10 @@ const draftLabel = computed(() => {
   return ''
 })
 const games = computed(() => listMyGames())
+const writableGames = computed(() => openGames(games.value))
 const visibleGames = computed(() => {
   const query = gameQuery.value.trim().toLowerCase()
-  return games.value.filter((game) => !query || game.title.toLowerCase().includes(query))
+  return writableGames.value.filter((game) => !query || game.title.toLowerCase().includes(query))
 })
 const selected = computed(() => games.value.find((game) => game.id === gameId.value))
 
@@ -192,6 +196,10 @@ async function boot() {
         return
       }
       gameId.value = entry.game.userGameId
+      if (games.value.find((game) => game.id === gameId.value)?.onShelf) {
+        blocked.value = sealedJournalMessage
+        return
+      }
       entryDate.value = entry.entryDate
       kind.value = entry.kind
       text.value = entry.text
@@ -207,8 +215,11 @@ async function boot() {
       blocked.value = (error as ApiFailure).message || '没有这条手账'
       return
     }
-  } else if (presetGame.value && games.value.some((game) => game.id === presetGame.value)) {
+  } else if (presetGame.value && writableGames.value.some((game) => game.id === presetGame.value)) {
     gameId.value = presetGame.value
+  } else if (presetGame.value && games.value.some((game) => game.id === presetGame.value)) {
+    blocked.value = sealedJournalMessage
+    return
   } else if (presetGame.value) {
     uni.showToast({ title: '这款游戏已不在库里，请重新选择', icon: 'none' })
   }

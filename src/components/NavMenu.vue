@@ -1,6 +1,6 @@
 <template>
-  <view class="shell">
-    <view class="nav" :style="{ paddingTop: statusBar + 'px', background: background }">
+  <view class="shell" :style="{ height: (statusBar + 44) + 'px', background: background }">
+    <view class="nav pr-topbar" :style="{ paddingTop: statusBar + 'px', background: background }">
       <view class="row">
         <view class="side">
           <view class="btn" :class="{ open }" @click.stop="toggle">
@@ -131,10 +131,14 @@ function go(item: (typeof items)[number]) {
 .shell {
   position: relative;
   z-index: 40;
+  flex-shrink: 0;
 }
 
 .nav {
-  position: relative;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
   z-index: 42;
 }
 

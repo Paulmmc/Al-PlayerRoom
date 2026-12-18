@@ -18,6 +18,13 @@ page {
 }
 
 .screen { overflow-x: hidden; }
+.pr-topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 30;
+}
 .root-cover-host { position: relative; }
 .root-cover-hold {
   position: absolute;
@@ -77,6 +84,11 @@ page {
 
   .menu {
     left: calc((100vw - 480px) / 2 + 12px) !important;
+  }
+
+  .pr-topbar {
+    left: calc((100vw - 480px) / 2) !important;
+    right: calc((100vw - 480px) / 2) !important;
   }
 }
 /* Only interactive surfaces opt in. Never transform the fixed overlay host. */

@@ -142,6 +142,8 @@ export interface PlayPlan {
 
 export interface Game {
   id: string
+  /** 资料库版本。专属目标按它匹配，旧缓存里可能没有。 */
+  editionId?: string
   title: string
   summary: string
   tags: string[]

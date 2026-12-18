@@ -115,6 +115,7 @@ import { scrollAreaToTop } from '../../composables/usePageOffset';
 import { useRootPageMotion } from '../../composables/useRootPageMotion';
 import { addPlanTask, dateInputText, listMyGames, localMidnight, newerPlanFirst, parseDateInput, reloadFromStorage, removePlanTask, removePlayPlan, reschedulePlayPlan, restorePlayPlan, setPlanPlayed, setPlanTask, updatePlanTaskText } from '../../services/catalog';
 import { appearanceTheme } from '../../services/appearance';
+import { isSealed, sealedPlanMessage } from '../../services/seal';
 import { scheduleLoadSummary } from '../../services/play-summary';
 import { consumeCreateDay, consumeWeekDay } from '../../services/schedule-intent';
 import type { Game, PlanTask, PlayPlan } from '../../types/catalog';
@@ -503,7 +504,13 @@ async function settleDraft(row: Row) {
   }
   return submitCompose(row);
 }
+function refuseSealed(row: Row) {
+  if (!isSealed(row.game)) return false;
+  uni.showToast({ title: sealedPlanMessage, icon: 'none' });
+  return true;
+}
 function beginCompose(row: Row) {
+  if (refuseSealed(row)) return;
   if ((row.plan.tasks?.length ?? 0) >= 10 || composers.value[row.plan.id])
     return;
   composers.value = {
@@ -541,6 +548,7 @@ async function submitCompose(row: Row) {
   return saved;
 }
 function beginEdit(row: Row, task: PlanTask) {
+  if (refuseSealed(row)) return;
   editors.value = { ...editors.value, [row.plan.id]: { taskId: task.id, text: task.text, saving: false } };
 }
 function setEditorText(row: Row, value: string) {
@@ -596,6 +604,7 @@ function taskMenu(row: Row, task: PlanTask) {
   });
 }
 async function changeDate(row: Row, value: string) {
+  if (refuseSealed(row)) return;
   const at = parseDateInput(value);
   if (!Number.isFinite(at) || at === row.plan.at || dateBusy.value === row.plan.id)
     return;
@@ -719,7 +728,7 @@ onShow(async () => {
     view.value = 'week';
     selectedDay.value = create?.day ?? landing ?? selectedDay.value;
     if (create) {
-      const game = library.value.find(item => item.id === create.gameId && !item.onShelf);
+      const game = library.value.find(item => item.id === create.gameId && !isSealed(item));
       sheet.value = { at: create.day, gameId: game?.id };
     }
     hidden = false;

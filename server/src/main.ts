@@ -7,6 +7,7 @@ import { FileInterceptor } from '@nestjs/platform-express'
 import { memoryStorage } from 'multer'
 import { ApiError } from './library'
 import * as library from './library'
+import * as plans from './plans'
 import * as journal from './journal'
 import { currentUser } from './actor'
 import { loadConfig } from './config'
@@ -97,22 +98,22 @@ class ApiController {
 
   @Post('me/games/:id/plans')
   addPlan(@Param('id') id: string, @Body() body: { at: number; target?: string; tasks?: unknown }) {
-    return library.addPlan(id, body.at, body)
+    return plans.addPlan(id, body.at, body)
   }
 
   @Post('me/games/:id/plans/batch')
   addPlans(@Param('id') id: string, @Body() body: { startAt: number; endAt: number; target?: string; tasks?: unknown }) {
-    return library.addPlanRange(id, body.startAt, body.endAt, body.target, body.tasks)
+    return plans.addPlanRange(id, body.startAt, body.endAt, body.target, body.tasks)
   }
 
   @Patch('me/plans/:id')
   patchPlan(@Param('id') id: string, @Body() body: { at?: number; played?: boolean; target?: string; tasks?: unknown; version?: number }) {
-    return library.patchPlan(id, body)
+    return plans.patchPlan(id, body)
   }
 
   @Post('me/plans/:id/tasks')
   addTask(@Param('id') id: string, @Body() body: { text: string; version?: number; idempotencyKey?: string }) {
-    return library.addPlanTask(id, body.text, body.version, body.idempotencyKey)
+    return plans.addPlanTask(id, body.text, body.version, body.idempotencyKey)
   }
 
   @Patch('me/plans/:id/tasks/:taskId')
@@ -121,22 +122,22 @@ class ApiController {
     @Param('taskId') taskId: string,
     @Body() body: { done?: boolean; text?: string; version?: number },
   ) {
-    return library.patchPlanTask(id, taskId, body)
+    return plans.patchPlanTask(id, taskId, body)
   }
 
   @Delete('me/plans/:id/tasks/:taskId')
   deleteTask(@Param('id') id: string, @Param('taskId') taskId: string, @Body() body: { version?: number }) {
-    return library.deletePlanTask(id, taskId, body?.version)
+    return plans.deletePlanTask(id, taskId, body?.version)
   }
 
   @Delete('me/plans/:id')
   deletePlan(@Param('id') id: string) {
-    return library.deletePlan(id)
+    return plans.deletePlan(id)
   }
 
   @Post('me/plans/:id/restore')
   restore(@Param('id') id: string, @Body() body: { userGameId: string; at: number; played?: boolean; target?: string; tasks?: unknown }) {
-    return library.restorePlan(body.userGameId, { id, ...body })
+    return plans.restorePlan(body.userGameId, { id, ...body })
   }
 
   @Get('me/games/:id/journal-count')

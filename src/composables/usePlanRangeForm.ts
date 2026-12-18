@@ -8,6 +8,7 @@ import {
   parseDateInput,
 } from '../services/catalog'
 import type { Game, PlayPlan } from '../types/catalog'
+import { acceptGoalText } from '../services/goal-suggestions'
 
 export const planModes = [
   { value: 'day', label: '单日' },
@@ -76,6 +77,13 @@ export function usePlanRangeForm() {
     if (state.tasks.length >= 10) return false
     state.tasks.push({ key: `d-${Date.now()}-${state.tasks.length}`, text: '', done: false })
     return true
+  }
+
+  function acceptSuggestion(text: string) {
+    if (state.saving) return { status: 'full' as const }
+    const result = acceptGoalText(state.tasks, text)
+    if (result.status === 'added') state.tasks = result.tasks
+    return result
   }
 
   function removeTask(key: string) {
@@ -149,5 +157,5 @@ export function usePlanRangeForm() {
     }
   }
 
-  return Object.assign(state, { reset, setMode, addTask, removeTask, setTaskText, taskPayload, describe, save })
+  return Object.assign(state, { reset, setMode, addTask, removeTask, setTaskText, acceptSuggestion, taskPayload, describe, save })
 }

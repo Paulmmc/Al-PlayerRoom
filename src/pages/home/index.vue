@@ -66,7 +66,7 @@
         <view
           ref="viewSegEl"
           class="seg"
-          :style="{ background: segTheme.track }"
+          :style="{ background: theme.tabBg }"
           @pointerdown="onSegPointerDown('view', $event)"
           @pointermove="onSegMove"
           @pointerup="onSegUp"
@@ -103,15 +103,6 @@
                 @click="goGame(game.id)"
               >
                 <text class="icon-fallback-text">{{ game.title }}</text>
-              </view>
-              <view class="icon-marks" @click="goGame(game.id)">
-                <view class="icon-mark">
-                  <MarkIcon
-                    :name="game.onShelf ? 'shelfOn' : 'shelf'"
-                    :size="28"
-                    :color="theme.accent"
-                  />
-                </view>
               </view>
             </view>
             <text class="icon-name icon-title" :style="{ color: theme.text }" @click="goGame(game.id)">
@@ -193,14 +184,13 @@
 <script setup lang="ts">
 import BackTop from '../../components/BackTop.vue'
 import { usePageOffset } from '../../composables/usePageOffset'
-import { nextPhase, releaseSegment } from '../../composables/segment-gesture'
+import { useLibrarySegments } from '../../composables/useLibrarySegments'
 import { quietMotion, useCue } from '../../composables/useMotion'
 const { cue: resultsMotion, play: animateResults } = useCue()
 const { distance, toTop } = usePageOffset()
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import NavMenu from '../../components/NavMenu.vue'
-import MarkIcon from '../../components/MarkIcon.vue'
 import {
   gameCover,
   listMyGames,
@@ -251,13 +241,6 @@ const platformTotal = computed(() => owned.value.length)
 const fabPressed = ref(false)
 const viewMode = ref<'icons' | 'list'>('list')
 
-type SegId = 'platform' | 'view'
-
-const platformSegEl = ref()
-const viewSegEl = ref()
-const grownSeg = ref<SegId | null>(null)
-const segFloat = ref<Partial<Record<SegId, number>>>({})
-
 const theme = appearanceTheme
 const pageStyle = computed(() => ({
   background: theme.value.pageBg,
@@ -271,97 +254,8 @@ const listEmptyText = computed(() => {
   return '当前筛选下没有游戏'
 })
 
-const segTheme = computed(() => ({ track: theme.value.tabBg, thumb: theme.value.tabActiveBg }))
-
 const platformIndex = computed(() => scopes.findIndex((item) => item.value === scope.value))
 const viewIndex = computed(() => (viewMode.value === 'icons' ? 0 : 1))
-
-function segCount(id: SegId) {
-  if (id === 'platform') return scopes.length
-  return 2
-}
-
-function segCommitted(id: SegId) {
-  if (id === 'platform') return platformIndex.value
-  return viewIndex.value
-}
-
-function segPosition(id: SegId) {
-  const floating = segFloat.value[id]
-  return floating == null ? segCommitted(id) : floating
-}
-
-function segHighlight(id: SegId) {
-  const count = segCount(id)
-  return Math.max(0, Math.min(count - 1, Math.round(segPosition(id))))
-}
-
-function rgbOf(color: string) {
-  const hex = color.replace('#', '')
-  const full = hex.length === 3 ? hex.split('').map((char) => char + char).join('') : hex
-  const value = Number.parseInt(full, 16)
-  return [(value >> 16) & 255, (value >> 8) & 255, value & 255]
-}
-
-function colorAlong(colors: string[], pos: number, grown: boolean) {
-  const max = Math.max(0, colors.length - 1)
-  const clamped = Math.min(max, Math.max(0, pos))
-  const index = Math.floor(clamped)
-  const next = Math.min(max, index + 1)
-  const amount = clamped - index
-  const from = rgbOf(colors[index])
-  const to = rgbOf(colors[next])
-  const red = Math.round(from[0] + (to[0] - from[0]) * amount)
-  const green = Math.round(from[1] + (to[1] - from[1]) * amount)
-  const blue = Math.round(from[2] + (to[2] - from[2]) * amount)
-  return `rgba(${red}, ${green}, ${blue}, ${grown ? 0.78 : 1})`
-}
-
-function thumbBox(id: SegId, colors: string[]) {
-  const count = segCount(id)
-  const pos = segPosition(id)
-  const grown = grownSeg.value === id
-  const following = grown && segFloat.value[id] != null
-  return {
-    background: colorAlong(colors, pos, grown),
-    width: grown
-      ? `calc((100% - 8rpx) / ${count} + 48rpx)`
-      : `calc((100% - 8rpx) / ${count})`,
-    height: grown ? 'calc(100% - 8rpx + 32rpx)' : 'calc(100% - 8rpx)',
-    top: grown ? 'calc(4rpx - 16rpx)' : '4rpx',
-    left: `calc(4rpx + (100% - 8rpx) / ${count} * ${pos} - ${grown ? '24rpx' : '0px'})`,
-    transition: quietMotion.value ? 'none' : following
-      ? 'width 0.25s ease, height 0.25s ease, top 0.25s ease'
-      : 'left 0.25s ease, width 0.25s ease, height 0.25s ease, top 0.25s ease, background-color 0.25s ease',
-    boxShadow: grown ? '0 4px 10px rgba(0, 0, 0, 0.16)' : '0 1px 3px rgba(0, 0, 0, 0.12)',
-    zIndex: 0,
-  }
-}
-
-const platformThumbStyle = computed(() =>
-  thumbBox(
-    'platform',
-    scopes.map(() => theme.value.tabActiveBg),
-  ),
-)
-
-const viewThumbStyle = computed(() => thumbBox('view', [segTheme.value.thumb, segTheme.value.thumb]))
-
-function scopeTextStyle(item: PlatformScope) {
-  const on = scopes[segHighlight('platform')]?.value === item
-  return {
-    color: on ? theme.value.tabActiveText : theme.value.muted,
-    fontWeight: on ? 600 : 400,
-  }
-}
-
-function segTextStyle(mode: 'icons' | 'list') {
-  const on = (segHighlight('view') === 0 ? 'icons' : 'list') === mode
-  return {
-    color: on ? theme.value.tabActiveText : theme.value.muted,
-    fontWeight: on ? 600 : 400,
-  }
-}
 
 function shelfLabel(game: Game) {
   const state = game.onShelf ? '已封盘' : '未封盘'
@@ -430,240 +324,33 @@ function coverOf(game: Game) {
   return gameCover(game)
 }
 
-function commitSeg(id: SegId, index: number) {
-  const next = Math.max(0, Math.min(segCount(id) - 1, index))
-  if (next === segCommitted(id)) return
-  if (id === 'platform') {
-    selectScope(scopes[next].value)
-    return
-  }
-  animateResults('pr-fade', 160)
-  viewMode.value = next === 0 ? 'icons' : 'list'
-}
-
-type PointEvent = {
-  pointerType?: string
-  pointerId?: number
-  clientX?: number
-  clientY?: number
-  currentTarget?: { getBoundingClientRect?: () => { left: number; width: number }; setPointerCapture?: (id: number) => void }
-  target?: {
-    getBoundingClientRect?: () => { left: number; width: number }
-    closest?: (selector: string) => { getBoundingClientRect?: () => { left: number; width: number } } | null
-  }
-  touches?: Array<{ clientX?: number; clientY?: number; pageX?: number; pageY?: number }>
-  changedTouches?: Array<{ clientX?: number; clientY?: number; pageX?: number; pageY?: number }>
-}
-
-let segKey: SegId | null = null
-let segOrigin = 0
-let segStartX = 0
-let segStartY = 0
-let segFromThumb = false
-let segPhase: 'pending' | 'horizontal' | 'vertical' = 'pending'
-let segAlong: number | null = null
-let segBox: { left: number; width: number } | null = null
-let suppressClick = false
-let suppressTimer: ReturnType<typeof setTimeout> | undefined
-let usingPointer = false
-
-watch(quietMotion, (quiet) => {
-  if (!quiet) return
-  grownSeg.value = null
-  segFloat.value = {}
+const {
+  platformSegEl,
+  viewSegEl,
+  grownSeg,
+  platformThumbStyle,
+  viewThumbStyle,
+  scopeTextStyle,
+  segTextStyle,
+  onSegPointerDown,
+  onSegMove,
+  onSegUp,
+  onSegCancel,
+  onSegTouchStart,
+  onItemClick,
+} = useLibrarySegments({
+  scopes,
+  platformIndex: () => platformIndex.value,
+  viewIndex: () => viewIndex.value,
+  onCommit(id, index) {
+    if (id === 'platform') {
+      selectScope(scopes[index].value)
+      return
+    }
+    animateResults('pr-fade', 160)
+    viewMode.value = index === 0 ? 'icons' : 'list'
+  },
 })
-
-function eventPoint(event: PointEvent) {
-  const touch = event.touches?.[0] || event.changedTouches?.[0]
-  return {
-    x: touch?.clientX ?? touch?.pageX ?? event.clientX ?? 0,
-    y: touch?.clientY ?? touch?.pageY ?? event.clientY ?? 0,
-  }
-}
-
-function segElement(id: SegId) {
-  const inst =
-    id === 'platform' ? platformSegEl.value : viewSegEl.value
-  const fromRef = inst?.$el ?? inst
-  if (fromRef && typeof fromRef.getBoundingClientRect === 'function') {
-    const rect = fromRef.getBoundingClientRect()
-    if (rect && rect.width > 0) return fromRef as HTMLElement
-  }
-  if (typeof document === 'undefined') return null
-  const index = id === 'platform' ? 0 : 1
-  return (document.querySelectorAll('.seg')[index] as HTMLElement) || null
-}
-
-function eventBox(id: SegId) {
-  const el = segElement(id)
-  if (!el) return null
-  const rect = el.getBoundingClientRect()
-  return { left: rect.left, width: rect.width }
-}
-
-function beginSeg(id: SegId, event: PointEvent) {
-  const box = eventBox(id)
-  if (!box || box.width <= 0) return
-  const point = eventPoint(event)
-  const count = segCount(id)
-  const origin = segCommitted(id)
-  const slot = box.width / count
-  const local = point.x - box.left
-  segKey = id
-  segOrigin = origin
-  segStartX = point.x
-  segStartY = point.y
-  segBox = box
-  segPhase = 'pending'
-  segAlong = null
-  segFromThumb = local >= origin * slot && local < (origin + 1) * slot
-  if (segFromThumb && !quietMotion.value) {
-    grownSeg.value = id
-    segFloat.value = { ...segFloat.value, [id]: origin }
-  }
-  const node = event.currentTarget
-  if (node?.setPointerCapture && event.pointerId != null) {
-    try {
-      node.setPointerCapture(event.pointerId)
-    } catch {
-      /* 合成事件没有真实指针时忽略 */
-    }
-  }
-}
-
-function hasPoint(event: PointEvent) {
-  const touch = event.touches?.[0] || event.changedTouches?.[0]
-  const x = touch?.clientX ?? touch?.pageX ?? event.clientX
-  return typeof x === 'number' && !Number.isNaN(x)
-}
-
-function onSegPointerDown(id: SegId, event: PointerEvent) {
-  const point = event as unknown as PointEvent
-  if (!hasPoint(point)) return
-  usingPointer = true
-  beginSeg(id, point)
-}
-
-function onSegTouchStart(id: SegId, event: TouchEvent) {
-  const point = event as unknown as PointEvent
-  if (usingPointer || !hasPoint(point)) return
-  beginSeg(id, point)
-}
-
-const nativeSegs: Array<{
-  el: HTMLElement
-  down: (event: PointerEvent) => void
-  move: (event: PointerEvent) => void
-  up: (event: PointerEvent) => void
-  cancel: (event: PointerEvent) => void
-}> = []
-
-function bindNativeSegs() {
-  const ids: SegId[] = ['platform', 'view']
-  const nodes = typeof document === 'undefined' ? [] : document.querySelectorAll('.seg')
-  ids.forEach((id, index) => {
-    const el = nodes[index] as HTMLElement | undefined
-    if (!el) return
-    const down = (event: PointerEvent) => {
-      if (event.button !== 0) return
-      usingPointer = true
-      beginSeg(id, event as unknown as PointEvent)
-    }
-    const move = (event: PointerEvent) => onSegMove(event)
-    const up = (event: PointerEvent) => onSegUp(event)
-    const cancel = (event: PointerEvent) => onSegCancel(event)
-    el.addEventListener('pointerdown', down)
-    el.addEventListener('pointermove', move)
-    el.addEventListener('pointerup', up)
-    el.addEventListener('pointercancel', cancel)
-    nativeSegs.push({ el, down, move, up, cancel })
-  })
-}
-
-function unbindNativeSegs() {
-  nativeSegs.forEach(({ el, down, move, up, cancel }) => {
-    el.removeEventListener('pointerdown', down)
-    el.removeEventListener('pointermove', move)
-    el.removeEventListener('pointerup', up)
-    el.removeEventListener('pointercancel', cancel)
-  })
-  clearTimeout(suppressTimer)
-  nativeSegs.length = 0
-}
-
-onMounted(bindNativeSegs)
-onUnmounted(unbindNativeSegs)
-
-function clearSegMotion(id: SegId) {
-  grownSeg.value = null
-  const next = { ...segFloat.value }
-  delete next[id]
-  segFloat.value = next
-}
-
-function onSegMove(event: PointerEvent | TouchEvent) {
-  const raw = event as unknown as PointEvent
-  if (!hasPoint(raw) || !segKey || !segBox) return
-  const point = eventPoint(raw)
-  const dx = point.x - segStartX
-  const dy = point.y - segStartY
-  segPhase = nextPhase(segPhase, dx, dy)
-  if (segPhase === 'vertical') {
-    clearSegMotion(segKey)
-    return
-  }
-  if (segPhase !== 'horizontal') return
-  const count = segCount(segKey)
-  const slot = segBox.width / count
-  segAlong = Math.max(0, Math.min(count - 1, segOrigin + dx / slot))
-  if (!quietMotion.value) segFloat.value = { ...segFloat.value, [segKey]: segAlong }
-}
-
-function finishSeg(event: PointEvent, cancelled: boolean) {
-  if (!segKey) return
-  const id = segKey
-  const origin = segOrigin
-  const pointed = hasPoint(event)
-  const point = pointed ? eventPoint(event) : null
-  const width = segBox?.width ?? 0
-  const landed = releaseSegment({
-    cancelled: cancelled || !pointed,
-    phase: segPhase,
-    origin,
-    count: segCount(id),
-    along: segAlong,
-    local: point && segBox ? point.x - segBox.left : null,
-    width,
-  })
-  clearSegMotion(id)
-  segKey = null
-  segFromThumb = false
-  segPhase = 'pending'
-  segAlong = null
-  segBox = null
-  usingPointer = false
-  suppressClick = true
-  clearTimeout(suppressTimer)
-  suppressTimer = setTimeout(() => { suppressClick = false }, 50)
-  if (!cancelled && landed !== origin) commitSeg(id, landed)
-}
-
-function onSegUp(event: PointerEvent | TouchEvent) {
-  finishSeg(event as unknown as PointEvent, false)
-}
-
-function onSegCancel(event: PointerEvent | TouchEvent) {
-  finishSeg(event as unknown as PointEvent, true)
-}
-
-function onItemClick(id: SegId, index: number) {
-  if (suppressClick) {
-    suppressClick = false
-    clearTimeout(suppressTimer)
-    return
-  }
-  commitSeg(id, index)
-}
 
 function goGame(id: string) {
   uni.navigateTo({ url: `/pages/game/detail?id=${id}` })
@@ -1021,25 +708,6 @@ function goAdd() {
 
 .icon-cover-wrap {
   position: relative;
-}
-
-.icon-marks {
-  position: absolute;
-  top: 8rpx;
-  right: 8rpx;
-  z-index: 2;
-  display: flex;
-  gap: 6rpx;
-}
-
-.icon-mark {
-  width: 40rpx;
-  height: 40rpx;
-  border-radius: 999rpx;
-  background: rgba(0, 0, 0, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .icon-title {

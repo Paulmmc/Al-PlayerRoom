@@ -21,7 +21,11 @@
         <text class="sub" :style="{ color: theme.muted }">{{ platformLabel(item.game.platform as Platform) }} · {{ journalKindLabel(item.kind) }}</text>
       </view>
       <text v-if="item.featured" class="star" :class="{ bounce: starred }" :style="{ color: theme.accent }">★ 喜爱</text>
-      <view class="more" @touchstart.stop="holdEnd" @mousedown.stop="holdEnd" aria-label="更多" @click.stop="emit('menu')">···</view>
+      <view class="more" :style="{ color: theme.text }" @touchstart.stop="holdEnd" @mousedown.stop="holdEnd" aria-label="更多" @click.stop="emit('menu')">
+        <view class="dot" />
+        <view class="dot" />
+        <view class="dot" />
+      </view>
     </view>
     <text v-if="item.text" class="body" :style="{ color: theme.text }">{{ item.text }}</text>
     <text v-if="showMore" class="full" :style="{ color: theme.accent }" @click.stop="emit('open')">阅读全文</text>
@@ -134,10 +138,16 @@ function onClick() {
   flex-shrink: 0;
   width: 64rpx;
   height: 64rpx;
-  line-height: 64rpx;
-  text-align: center;
-  font-size: 36rpx;
-  letter-spacing: 2rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6rpx;
+}
+.dot {
+  width: 8rpx;
+  height: 8rpx;
+  border-radius: 50%;
+  background: currentColor;
 }
 .body {
   margin-top: 16rpx;

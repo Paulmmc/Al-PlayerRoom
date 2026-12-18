@@ -13,5 +13,5 @@ export const STATUS_MENU: ChoiceOption[] = [
 
 export const SHELF_MENU: ChoiceOption[] = [
   { value: 'shelf', label: '封盘', icon: 'shelf' },
-  { value: 'showing', label: '已归档', icon: 'shelfOn' },
+  { value: 'showing', label: '已封盘', icon: 'shelfOn' },
 ]

@@ -10,7 +10,7 @@
     <text class="catalog-hint">{{ summary }}</text>
 
     <view class="field">
-      <text class="label">归档</text>
+      <text class="label">封盘</text>
       <ChoiceMenu
         :open="openMenu === 'shelf'"
         :value="onShelf ? 'showing' : 'shelf'"

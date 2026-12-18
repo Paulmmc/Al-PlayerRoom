@@ -130,6 +130,7 @@ import { useRootPageMotion } from '../../composables/useRootPageMotion'
 import { mediaUrl } from '../../services/api'
 import type { ApiFailure } from '../../services/api'
 import { appearanceTheme } from '../../services/appearance'
+import { isSealed, sealedJournalMessage } from '../../services/seal'
 import {
   deleteJournal,
   journalStats,
@@ -351,6 +352,11 @@ function resetFilters() {
 }
 
 function write() {
+  const picked = games.value.find((game) => game.id === gameId.value)
+  if (isSealed(picked)) {
+    uni.showToast({ title: sealedJournalMessage, icon: 'none' })
+    return
+  }
   const query = gameId.value ? `?userGameId=${gameId.value}` : ''
   uni.navigateTo({ url: `/pages/journal/edit${query}` })
 }
@@ -407,9 +413,15 @@ function remove(item: JournalRecord) {
 
 <style scoped>
 @import '../../components/panel-motion.css';
-.screen { height: 100vh; display: flex; flex-direction: column; }
-.page { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-top: 12rpx; }
-.sheet { box-sizing: border-box; width: 100%; padding: 0 28rpx; }
+.screen {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.page { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.sheet { box-sizing: border-box; width: 100%; padding: 12rpx 28rpx 0; }
 .hero, .filters, .stats, .review, .chip { display: flex; align-items: center; }
 .hero { gap: 16rpx; }
 .hero-copy { flex: 1; min-width: 0; }
@@ -428,7 +440,7 @@ function remove(item: JournalRecord) {
 .review { margin-top: 16rpx; border-radius: 20rpx; padding: 20rpx; gap: 12rpx; }
 .review-title { flex: 1; font-size: 28rpx; font-weight: 700; }
 .review-month, .go, .cal { font-size: 24rpx; }
-.list { flex: 1; height: 0; }
+.list { flex: 1; height: 0; min-height: 0; overflow: hidden; }
 .list-body { padding-bottom: calc(180rpx + env(safe-area-inset-bottom)); }
 .fab {
   position: fixed;

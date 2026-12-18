@@ -1,9 +1,11 @@
 <template>
   <view class="page" :style="{ background: theme.pageBg, color: theme.text }">
-    <view class="bar" :style="{ paddingTop: statusBar + 'px', background: theme.navBg, color: navColor }">
+    <view class="bar-slot" :style="{ height: (statusBar + 44) + 'px' }">
+    <view class="bar pr-topbar" :style="{ paddingTop: statusBar + 'px', background: theme.navBg, color: navColor }">
       <text class="side" @click="leave">返回</text>
       <text class="title">月度回顾</text>
       <text class="side"></text>
+    </view>
     </view>
     <view class="body">
       <view class="nav">

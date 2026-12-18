@@ -22,26 +22,15 @@
     </view>
 
     <view class="panel fade-in-late" :style="{ background: theme.cardBg }">
-      <view class="tags">
-        <text
-          v-for="tag in game.tags"
-          :key="tag"
-          class="tag"
-          :style="tagStyle"
-        >
-          {{ tag }}
-        </text>
-      </view>
-      <text class="summary" :style="{ color: theme.muted }">{{ game.summary }}</text>
-      <text class="play-line" :style="{ color: theme.text }">达成目标 {{ goalCount }} · 已游玩 {{ dayCount }} 天</text>
-      <view class="quick">
-        <text class="plan-entry" :style="{ color: theme.accent }" @click="openPlan">安排游玩</text>
-        <text class="plan-entry" :style="{ color: theme.accent }" @click="writeJournal">记一笔</text>
-      </view>
-      <view class="archive-row">
-        <text :style="{ color: theme.text }">{{ game.onShelf ? '已归档' : '未归档' }}</text>
-        <text class="archive-note" :style="{ color: theme.muted }">把这段冒险收进回忆，记录会保留</text>
-        <text class="plan-entry" :style="{ color: theme.accent }" tabindex="0" @click="toggleShelf">{{ game.onShelf ? '开封继续玩' : '封盘，留作回忆' }}</text>
+      <view class="stats">
+        <view class="stat">
+          <text class="stat-num" :style="{ color: theme.text }">{{ goalCount }}</text>
+          <text class="stat-name" :style="{ color: theme.muted }">达成目标</text>
+        </view>
+        <view class="stat">
+          <text class="stat-num" :style="{ color: theme.text }">{{ dayCount }}</text>
+          <text class="stat-name" :style="{ color: theme.muted }">已游玩天数</text>
+        </view>
       </view>
       <view class="note-box">
         <input
@@ -56,6 +45,27 @@
           @blur="saveNote"
         />
       </view>
+      <text class="archive-state" :style="{ color: theme.muted }">{{ isSealed(game) ? sealedDetailState : '未封盘' }}</text>
+      <view class="actions">
+        <button class="act solid" :disabled="isSealed(game)" :style="isSealed(game) ? { background: theme.tabBg, color: theme.muted } : { background: theme.accent, color: theme.tabActiveText }" @click="openPlan">排期</button>
+        <button class="act ghost" :disabled="isSealed(game)" :style="isSealed(game) ? { color: theme.muted, borderColor: theme.muted } : { color: theme.accent, borderColor: theme.accent }" @click="writeJournal">记一笔</button>
+        <button class="act ghost" :style="{ color: theme.accent, borderColor: theme.accent }" @click="toggleShelf">{{ game.onShelf ? '开封' : '封盘' }}</button>
+      </view>
+    </view>
+
+    <view class="panel intro fade-in-late" :style="{ background: theme.cardBg }">
+      <view v-if="game.tags.length" class="tags">
+        <text
+          v-for="tag in game.tags"
+          :key="tag"
+          class="tag"
+          :style="tagStyle"
+        >
+          {{ tag }}
+        </text>
+      </view>
+      <text v-if="game.summary.trim()" class="summary" :class="{ open: summaryOpen }" :style="{ color: theme.muted }">{{ game.summary }}</text>
+      <text v-if="summaryLong" class="fold" :style="{ color: theme.accent }" @click="summaryOpen = !summaryOpen">{{ summaryOpen ? '收起' : '展开' }}</text>
     </view>
 
     <view class="journal fade-in-late">
@@ -64,14 +74,15 @@
         <text class="journal-add" :style="{ color: theme.muted }">最近记录</text>
       </view>
       <text v-if="!recentJournal.length" class="journal-empty" :style="{ color: theme.muted }">还没有记录</text>
-      <JournalCard
+      <view
         v-for="item in recentJournal"
         :key="item.id"
-        :item="item"
-        @open="openJournal(item.id)"
-        @menu="journalActions(item)"
-        @preview="previewJournal(item, $event)"
-      />
+        class="entry"
+        @click="openJournal(item.id)"
+      >
+        <text class="entry-meta" :style="{ color: theme.muted }">{{ journalDateLabel(item.entryDate) }} · {{ journalKindLabel(item.kind) }}</text>
+        <text v-if="item.text" class="entry-text" :style="{ color: theme.text }">{{ item.text }}</text>
+      </view>
       <text v-if="recentJournal.length" class="journal-more" :style="{ color: theme.accent }" @click="allJournal">查看全部手账</text>
     </view>
 
@@ -102,15 +113,10 @@ import { quietMotion } from '../../composables/useMotion'
 import { onBackPress, onHide, onLoad, onShow } from '@dcloudio/uni-app'
 import BackTop from '../../components/BackTop.vue'
 import { usePageOffset } from '../../composables/usePageOffset'
-import JournalCard from '../../components/JournalCard.vue'
 import PlanSheet from '../../components/PlanSheet.vue'
-import { mediaUrl } from '../../services/api'
-import type { ApiFailure } from '../../services/api'
 import {
-  deleteJournal,
   gameCover,
   getGame,
-  patchJournal,
   platformLabel,
   reloadFromStorage,
   removeGame,
@@ -118,10 +124,10 @@ import {
   updateGame,
 } from '../../services/catalog'
 import { appearanceTheme } from '../../services/appearance'
+import { isSealed, sealedDetailState } from '../../services/seal'
 import { libraryPlatform, applyLibraryNav } from '../../services/library-theme'
 import { doneGoalCount, playedDayCount } from '../../services/play-summary'
-import { journalState, openJournalMenu } from '../../services/journal-state'
-import { shanghaiToday } from '../../services/journal-date'
+import { journalDateLabel, journalKindLabel, shanghaiToday } from '../../services/journal-date'
 import type { Game, JournalEntry, JournalRecord } from '../../types/catalog'
 
 const { distance, toTop } = usePageOffset()
@@ -129,6 +135,7 @@ const gameId = ref('')
 const game = ref<Game | undefined>()
 const note = ref('')
 const planOpen = ref(false)
+const summaryOpen = ref(false)
 const theme = appearanceTheme
 const goalCount = computed(() => (game.value ? doneGoalCount(game.value) : 0))
 const dayCount = computed(() => (game.value ? playedDayCount(game.value) : 0))
@@ -164,6 +171,11 @@ const tagStyle = computed(() => ({
   background: theme.value.pageBg,
 }))
 
+const summaryLong = computed(() => {
+  const text = game.value?.summary?.trim() || ''
+  return text.split('\n').length > 4 || Array.from(text).length > 72
+})
+
 const recentJournal = computed(() => (game.value ? game.value.journal.slice(0, 3).map((entry) => toJournal(game.value as Game, entry)) : []))
 
 function toJournal(current: Game, entry: JournalEntry): JournalRecord {
@@ -197,7 +209,7 @@ function toJournal(current: Game, entry: JournalEntry): JournalRecord {
 }
 
 function writeJournal() {
-  if (!game.value) return
+  if (!game.value || isSealed(game.value)) return
   uni.navigateTo({ url: `/pages/journal/edit?userGameId=${game.value.id}` })
 }
 
@@ -210,50 +222,19 @@ function allJournal() {
   uni.navigateTo({ url: `/pages/journal/index?userGameId=${game.value.id}` })
 }
 
-function previewJournal(item: JournalRecord, index: number) {
-  uni.previewImage({ urls: item.images.map((image) => mediaUrl(image.url)), current: index })
-}
-
-function journalActions(item: JournalRecord) {
-  openJournalMenu(item.featured, {
-    edit: () => uni.navigateTo({ url: `/pages/journal/edit?id=${item.id}` }),
-    feature: () => void featureJournal(item),
-    remove: () => removeJournal(item),
-  })
-}
-
-async function featureJournal(item: JournalRecord) {
-  try {
-    await patchJournal(item.id, { featured: !item.featured, version: item.version })
-    await refresh()
-  } catch (error) {
-    uni.showToast({ title: (error as ApiFailure).message || '没有保存', icon: 'none' })
-  }
-}
-
-function removeJournal(item: JournalRecord) {
-  uni.showModal({
-    title: '删除这条手账？',
-    content: '游戏和排期不会删除',
-    confirmColor: '#e60012',
-    success: async (res) => {
-      if (!res.confirm) return
-      try {
-        await deleteJournal(item.id, item.version)
-        journalState.dirty = true
-        await refresh()
-      } catch (error) {
-        uni.showToast({ title: (error as ApiFailure).message || '删除失败', icon: 'none' })
-      }
-    },
-  })
-}
+let committedNote = ''
 
 async function refresh() {
   if (!gameId.value) return
+  const draft = note.value
+  const dirty = draft.trim().slice(0, 40) !== committedNote
   await reloadFromStorage()
+  const previous = game.value?.id
   game.value = getGame(gameId.value)
-  note.value = game.value?.note ?? ''
+  if (game.value?.id !== previous) summaryOpen.value = false
+  const saved = game.value?.note ?? ''
+  if (!dirty) note.value = saved
+  committedNote = saved
   if (game.value) {
     applyLibraryNav(game.value.title)
   }
@@ -269,6 +250,7 @@ onShow(() => {
 })
 
 function openPlan() {
+  if (isSealed(game.value)) return
   planOpen.value = true
 }
 
@@ -351,6 +333,8 @@ async function saveNote() {
     return
   }
   game.value = updated
+  committedNote = updated.note
+  note.value = updated.note
 }
 
 function confirmDelete() {
@@ -463,15 +447,93 @@ function confirmDelete() {
   border-radius: 999rpx;
 }
 
-.summary,
-.play-line {
+.stats {
+  display: flex;
+}
+
+.stat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.stat-num {
+  font-size: 48rpx;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.stat-name {
+  margin-top: 6rpx;
+  font-size: 24rpx;
+}
+
+.archive-state {
   display: block;
+  margin-top: 20rpx;
+  font-size: 26rpx;
+}
+
+.actions {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 20rpx;
+}
+
+.act {
+  flex: 1;
+  height: 88rpx;
+  line-height: 88rpx;
+  margin: 0;
+  padding: 0;
+  border-radius: 16rpx;
+  font-size: 28rpx;
+  font-weight: 700;
+  background: transparent;
+}
+
+.act.solid {
+  flex: 1.25;
+}
+
+.act.ghost {
+  border-width: 2rpx;
+  border-style: solid;
+  background: transparent;
+}
+
+.act::after {
+  border: none;
+}
+
+.page:not(.still) .act:active {
+  transform: scale(0.96);
+}
+
+.intro {
+  margin-top: 20rpx;
+}
+
+.summary {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
   font-size: 28rpx;
   line-height: 1.6;
 }
 
-.play-line {
+.summary.open {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+}
+
+.fold {
+  display: inline-block;
   margin-top: 12rpx;
+  font-size: 26rpx;
+  font-weight: 700;
 }
 
 .status-row {
@@ -503,25 +565,23 @@ function confirmDelete() {
   margin-top: 20rpx;
 }
 
-.plan-entry {
-  display: block;
-  margin-top: 16rpx;
-  font-size: 28rpx;
-  font-weight: 700;
+.entry {
+  margin-bottom: 20rpx;
 }
 
-.archive-row {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  margin-top: 8rpx;
+.entry-meta,
+.entry-text {
+  display: block;
 }
 
-.archive-note {
-  display: block;
-  margin-top: 8rpx;
+.entry-meta {
   font-size: 24rpx;
-  line-height: 1.5;
+}
+
+.entry-text {
+  margin-top: 8rpx;
+  font-size: 28rpx;
+  line-height: 1.6;
 }
 
 

@@ -1,6 +1,6 @@
 import { journalDateLabel } from './journal-date'
 
-/** 归档室按最近一次封盘的上海年份分组。小于可信下界或晚于本次计算的时间归入未知。 */
+/** 封盘回忆按最近一次封盘的上海年份分组。小于可信下界或晚于本次计算的时间归入未知。 */
 
 export const ARCHIVE_TIME_MIN = Date.parse('2000-01-01T00:00:00+08:00')
 
@@ -64,7 +64,7 @@ export function groupArchive<T extends ArchiveStamp>(games: T[], now = Date.now(
     })
   if (unknown.length) {
     const list = unknown.slice().sort((a, b) => a.title.localeCompare(b.title, 'zh') || a.id.localeCompare(b.id))
-    groups.push({ key: 'unknown', title: '归档年份未知', count: list.length, games: list })
+    groups.push({ key: 'unknown', title: '封盘年份未知', count: list.length, games: list })
   }
   return groups
 }

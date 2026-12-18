@@ -1,5 +1,6 @@
 <template>
-  <view class="nav" :style="{ paddingTop: statusBar + 'px', background: theme.navBg }">
+  <view class="slot" :style="{ height: (statusBar + 44) + 'px' }">
+  <view class="nav pr-topbar" :style="{ paddingTop: statusBar + 'px', background: theme.navBg }">
     <view class="row">
       <view class="back" aria-label="返回" @click="back">
         <text class="mark" :style="{ color }">‹</text>
@@ -7,6 +8,7 @@
       <text class="title" :style="{ color }">{{ title }}</text>
       <view class="back" />
     </view>
+  </view>
   </view>
 </template>
 
@@ -39,9 +41,13 @@ function back() {
 </script>
 
 <style scoped>
+.slot { flex-shrink: 0; }
 .nav {
-  position: relative;
-  z-index: 1;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 30;
 }
 .row {
   height: 44px;

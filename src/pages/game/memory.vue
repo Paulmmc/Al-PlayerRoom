@@ -80,8 +80,8 @@
       </view>
       <text v-if="shownGroups.length < groups.length" class="link" :style="{ color: theme.accent }" @click="moreDays">加载更多经历</text>
 
-      <text v-if="!stale" class="primary" :style="{ background: theme.accent, color: theme.tabActiveText }" @click="writeMemory">补一笔回忆</text>
-      <text v-else class="hint" :style="{ color: theme.muted }">请先重试读取，再补记录或开封</text>
+      <text class="hint" :style="{ color: theme.muted }">{{ sealedJournalMessage }}</text>
+      <text v-if="stale" class="hint" :style="{ color: theme.muted }">请先重试读取，再开封</text>
       <view class="actions">
         <text class="link" :style="{ color: theme.accent }" @click="openDetail">查看游戏详情</text>
         <text v-if="!stale" class="link" :style="{ color: theme.accent }" @click="unseal">开封继续玩</text>
@@ -100,6 +100,7 @@ import MemoryMoment from '../../components/MemoryMoment.vue'
 import SubNav from '../../components/SubNav.vue'
 import { sealDateText, shanghaiDateText } from '../../services/archive-album'
 import { appearanceTheme } from '../../services/appearance'
+import { sealedJournalMessage } from '../../services/seal'
 import { gameCover, getGame, journalCount, listJournals, platformLabel, reloadFromStorage, setOnShelf } from '../../services/catalog'
 import { memoryTimeline, momentListStatus } from '../../services/memory-view'
 import { doneGoalCount, earliestPlayedAt, playedDayCount } from '../../services/play-summary'
@@ -276,11 +277,6 @@ function openJournal(id: string) {
 
 function allJournals() {
   uni.navigateTo({ url: `/pages/journal/index?userGameId=${gameId.value}` })
-}
-
-function writeMemory() {
-  if (stale.value || !game.value) return
-  uni.navigateTo({ url: `/pages/journal/edit?userGameId=${gameId.value}` })
 }
 
 function moreDays() {

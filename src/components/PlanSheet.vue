@@ -33,9 +33,9 @@
             <text class="check" :class="{ selected: selectedId === item.id }">{{ selectedId === item.id ? '✓' : '○' }}</text>
           </view>
           <text v-if="library.length && !matches.length" class="hint">没有找到这款游戏</text>
-          <view v-if="!library.length" class="hint">
-            <text>先往游戏库添加一款游戏</text>
-            <button class="link" @click="goAdd">去添加</button>
+          <view v-if="!playable.length" class="hint">
+            <text>{{ library.length ? sealedPlanMessage : '先往游戏库添加一款游戏' }}</text>
+            <button v-if="!library.length" class="link" @click="goAdd">去添加</button>
           </view>
         </scroll-view>
       </template>
@@ -70,7 +70,42 @@
           </template>
           <view class="target">
             <text class="muted">{{ form.mode === 'day' ? '本次目标（选填）' : '共同目标（选填）' }}</text>
-            <view v-for="task in form.tasks" :id="'task-' + task.key" :key="task.key" class="task-edit">
+            <text class="muted">已选 {{ filledGoals }}/10</text>
+            <button v-if="!suggestOpen" class="add-task" :disabled="saving" @click="suggestOpen = true">＋ 从推荐中选择</button>
+            <view v-else class="suggests">
+              <view class="suggest-head">
+                <text class="muted">不知道做什么？选一个目标</text>
+                <button class="link" :disabled="saving" @click="suggestOpen = false">收起</button>
+              </view>
+              <view class="suggest-pick">
+                <SlidePick :options="goalSources" :value="goalSource" v-bind="pickColors" @pick="setGoalSource" />
+              </view>
+              <text v-if="suggestion.sourceAt && suggestion.items.length" class="muted">来自{{ monthDay(suggestion.sourceAt) }}</text>
+              <text v-if="suggestHint" class="muted">{{ suggestHint }}</text>
+              <button v-if="suggestAction" class="link" :disabled="saving" @click="suggestAction.run">{{ suggestAction.label }}</button>
+              <view v-for="item in suggestion.items" :key="item.id" class="suggest">
+                <text class="suggest-text">{{ item.text }}</text>
+                <button class="suggest-add" :disabled="saving || goalLocked(item.text)" @click="takeSuggestion(item.text)">
+                  {{ goalAlready(form.tasks, item.text) ? '已加入' : '＋' }}
+                </button>
+              </view>
+              <button v-if="suggestion.canShuffle" class="link" :disabled="saving" @click="shuffleGoals">换一组</button>
+              <button v-if="suggestion.spoilers.length" class="link" :disabled="saving" @click="spoilersOpen = !spoilersOpen">
+                {{ spoilersOpen ? '收起剧透目标' : '包含剧透的目标' }}
+              </button>
+              <template v-if="spoilersOpen">
+                <view v-for="item in suggestion.spoilers" :key="item.id" class="suggest">
+                  <text class="suggest-text">{{ item.text }}</text>
+                  <button class="suggest-add" :disabled="saving || goalLocked(item.text)" @click="takeSuggestion(item.text)">
+                    {{ goalAlready(form.tasks, item.text) ? '已加入' : '＋' }}
+                  </button>
+                </view>
+              </template>
+              <text class="muted">还可加入 {{ goalRoom(form.tasks) }} 项</text>
+              <text v-if="!goalRoom(form.tasks)" class="muted">一次最多10项目标</text>
+            </view>
+            <text v-if="checkGoals" class="muted">这些目标是换游戏前写下的，看看还适不适用</text>
+            <view v-for="task in form.tasks" :id="'task-' + task.key" :key="task.key" class="task-edit" :class="{ 'pr-fade': arrived[task.key] && !quietMotion }">
               <input
                 class="task-input"
                 :value="task.text"
@@ -89,7 +124,7 @@
                 </svg>
               </button>
             </view>
-            <button v-if="form.tasks.length < 10" class="add-task" :disabled="saving" @click="addTask">＋ 添加目标</button>
+            <button v-if="form.tasks.length < 10" class="add-task" :disabled="saving" @click="addTask">＋ 自己写目标</button>
             <text v-if="form.mode === 'range' && preview.added != null" class="muted">应用到新增的每一天，已有安排保留</text>
           </view>
         </scroll-view>
@@ -107,8 +142,10 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { quietMotion } from '../composables/useMotion'
 import SlidePick from './SlidePick.vue'
 import { planModes, usePlanRangeForm } from '../composables/usePlanRangeForm'
+import { goalAlready, goalRoom, goalSuggestions, type GoalSource } from '../services/goal-suggestions'
 import { dateInputText, libraryError, listMyGames, localMidnight, parseDateInput, reloadFromStorage } from '../services/catalog'
 import { appearanceTheme } from '../services/appearance'
+import { isSealed, openGames, sealedPlanMessage } from '../services/seal'
 import { PLATFORM_LABELS } from '../types/catalog'
 
 const props = defineProps<{
@@ -145,6 +182,17 @@ const chooseTop = ref(0)
 const chooseScroll = ref(0)
 const form = usePlanRangeForm()
 form.reset(props.initialDate)
+const goalSources = [
+  { value: 'general', label: '通用目标' },
+  { value: 'edition', label: '这款游戏' },
+  { value: 'continue', label: '继续上次' },
+]
+const suggestOpen = ref(true)
+const goalSource = ref<GoalSource>('general')
+const goalGroup = ref({ general: 0, edition: 0, continue: 0 })
+const spoilersOpen = ref(false)
+const checkGoals = ref(false)
+const arrived = ref<Record<string, boolean>>({})
 
 const theme = appearanceTheme
 const panelStyle = computed(() => {
@@ -163,7 +211,8 @@ const sheetStyle = computed(() => ({
   '--nest': theme.value.nestBg,
 }))
 const pickColors = computed(() => ({ track: theme.value.tabBg, thumb: theme.value.tabActiveBg, active: theme.value.tabActiveText, muted: theme.value.muted, accent: theme.value.accent }))
-const matches = computed(() => library.value.filter((game) => game.title.toLowerCase().includes(keyword.value.trim().toLowerCase())))
+const playable = computed(() => openGames(library.value))
+const matches = computed(() => playable.value.filter((game) => game.title.toLowerCase().includes(keyword.value.trim().toLowerCase())))
 const selectedGame = computed(() => library.value.find((game) => game.id === selectedId.value))
 const preview = computed(() => form.describe(selectedGame.value))
 const todayText = dateInputText(Date.now())
@@ -179,11 +228,80 @@ const rangeLine = computed(() => {
 })
 const reason = computed(() => {
   if (!ready.value) return loadError.value || '游戏库暂时没有连上'
+  if (isSealed(selectedGame.value)) return sealedPlanMessage
   return preview.value.reason
+})
+const filledGoals = computed(() => form.tasks.filter((task) => task.text.trim()).length)
+const goalBefore = computed(() => parseDateInput(form.mode === 'day' ? form.dayText : form.startText))
+const suggestion = computed(() => goalSuggestions({
+  source: goalSource.value,
+  mode: form.mode,
+  hasGame: !!selectedGame.value,
+  editionId: selectedGame.value?.editionId,
+  plans: selectedGame.value?.plans,
+  before: goalBefore.value,
+  historyFailed: !ready.value && !!loadError.value,
+  group: goalGroup.value[goalSource.value],
+}))
+const suggestHint = computed(() => {
+  if (suggestion.value.empty === 'no-game') return '先选择一款游戏'
+  if (suggestion.value.empty === 'no-edition') return '这款游戏还没有专属目标'
+  if (suggestion.value.empty === 'single-day') {
+    return goalSource.value === 'continue' ? '继续上次的目标适合单日安排' : '一次性目标适合单日安排'
+  }
+  if (suggestion.value.empty === 'no-history') return '还没有可继续的目标'
+  if (suggestion.value.empty === 'history-failed') return '上次的目标没有读出来'
+  return ''
+})
+const suggestAction = computed(() => {
+  if (suggestion.value.empty === 'no-edition' || suggestion.value.empty === 'no-history') {
+    return { label: '看看通用目标', run: () => { goalSource.value = 'general' } }
+  }
+  if (suggestion.value.empty === 'single-day') return { label: '改用单日', run: () => form.setMode('day') }
+  if (suggestion.value.empty === 'history-failed') return { label: '重试', run: () => { void loadLibrary() } }
+  return null
 })
 
 function points(value: string) {
   return Array.from(value).length
+}
+
+function monthDay(at: number) {
+  const date = new Date(at)
+  return `${date.getMonth() + 1}月${date.getDate()}日`
+}
+
+function setGoalSource(value: string) {
+  if (saving.value) return
+  if (value === 'general' || value === 'edition' || value === 'continue') {
+    goalSource.value = value
+    spoilersOpen.value = false
+  }
+}
+
+function shuffleGoals() {
+  if (saving.value) return
+  goalGroup.value = { ...goalGroup.value, [goalSource.value]: goalGroup.value[goalSource.value] + 1 }
+}
+
+function goalLocked(text: string) {
+  return !goalAlready(form.tasks, text) && goalRoom(form.tasks) <= 0
+}
+
+function markArrived(key: string) {
+  arrived.value = { ...arrived.value, [key]: false }
+  nextTick(() => {
+    arrived.value = { ...arrived.value, [key]: true }
+    taskAnchor.value = ''
+    nextTick(() => { taskAnchor.value = `task-${key}` })
+  })
+}
+
+function takeSuggestion(text: string) {
+  if (saving.value) return
+  const outcome = form.acceptSuggestion(text)
+  if (outcome.status === 'full') uni.showToast({ title: '一次最多10项目标', icon: 'none' })
+  if (outcome.status === 'added' && outcome.key) markArrived(outcome.key)
 }
 
 function labelDate(text: string) {
@@ -218,8 +336,11 @@ async function loadLibrary() {
 
 function pick(id: string) {
   if (saving.value) return
+  if (selectedId.value && selectedId.value !== id && hasDraft()) checkGoals.value = true
   selectedId.value = id
   missingSelection.value = false
+  spoilersOpen.value = false
+  goalGroup.value = { ...goalGroup.value, edition: 0, continue: 0 }
   step.value = 'form'
 }
 
@@ -327,6 +448,10 @@ async function save() {
   if (!library.value.some((game) => game.id === selectedId.value)) {
     selectedId.value = ''
     missingSelection.value = true
+    saving.value = false
+    return
+  }
+  if (isSealed(selectedGame.value)) {
     saving.value = false
     return
   }
@@ -450,6 +575,13 @@ button::after { border: none; }
 .change { flex-shrink: 0; font-size: 26rpx; }
 .date { display: flex; justify-content: space-between; gap: 16rpx; padding: 22rpx 0; font-size: 28rpx; }
 .target { padding: 12rpx 0 24rpx; }
+.suggest-head { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; margin-top: 8rpx; }
+.suggest-head .muted { margin-top: 0; flex: 1; }
+.suggest-pick { margin-top: 12rpx; }
+.suggest { display: flex; align-items: center; gap: 12rpx; margin-top: 12rpx; padding: 8rpx 8rpx 8rpx 16rpx; border-radius: 12rpx; background: var(--nest); }
+.suggest-text { flex: 1; min-width: 0; font-size: 26rpx; line-height: 1.4; }
+.suggest-add { flex-shrink: 0; min-width: 96rpx; margin: 0; padding: 8rpx 12rpx; background: transparent; color: var(--accent); }
+.suggest-add[disabled] { color: var(--muted); }
 .task-edit { display: flex; align-items: center; gap: 8rpx; margin-top: 12rpx; }
 .task-input { flex: 1; min-width: 0; height: 72rpx; padding: 0 16rpx; box-sizing: border-box; border-radius: 12rpx; background: var(--track); color: var(--text); font-size: 26rpx; }
 .count { flex-shrink: 0; color: var(--muted); font-size: 22rpx; }

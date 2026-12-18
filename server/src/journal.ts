@@ -4,6 +4,7 @@ import path from 'path'
 import type { PoolClient } from 'pg'
 import { assetRoot, pool } from './database'
 import { ApiError } from './errors'
+import { sealedJournalMessage } from './seal'
 
 import { currentUser } from './actor'
 
@@ -417,10 +418,11 @@ export async function getJournal(id: string) {
 
 async function ownedGame(client: PoolClient, userGameId: string) {
   const result = await client.query(
-    `SELECT id FROM user_games WHERE id = $1 AND user_id = $2 AND removed_at IS NULL`,
+    `SELECT id, on_shelf FROM user_games WHERE id = $1 AND user_id = $2 AND removed_at IS NULL`,
     [userGameId, USER],
   )
   if (!result.rows[0]) throw new ApiError(404, 'not_found', '这款游戏不在个人库里')
+  if (result.rows[0].on_shelf) throw new ApiError(409, 'sealed', sealedJournalMessage)
 }
 
 async function assertAssets(client: PoolClient, assetIds: string[]) {
@@ -535,7 +537,7 @@ export async function patchJournal(
   return withClient(async (client) => {
     const current = await client.query(
       `SELECT e.text, e.kind, e.featured, to_char(e.entry_date, 'YYYY-MM-DD') AS entry_date,
-              e.version, e.legacy_image_lost, ug.removed_at
+              e.version, e.legacy_image_lost, ug.removed_at, ug.on_shelf
        FROM journal_entries e
        JOIN user_games ug ON ug.id = e.user_game_id
        WHERE e.id = $1 AND ug.user_id = $2
@@ -544,6 +546,8 @@ export async function patchJournal(
     )
     if (!current.rows[0]) throw new ApiError(404, 'not_found', '没有这条手账')
     if (current.rows[0].removed_at) throw new ApiError(409, 'removed', '游戏已移出个人库')
+    const writing = patch.text !== undefined || patch.entryDate !== undefined || patch.kind !== undefined || patch.images !== undefined
+    if (writing && current.rows[0].on_shelf) throw new ApiError(409, 'sealed', sealedJournalMessage)
     if (Number(current.rows[0].version) !== Number(patch.version)) {
       throw new ApiError(409, 'conflict', '这条手账刚被改过，请先查看最新内容')
     }

@@ -9,7 +9,7 @@
         @pick="pickPlatform"
       />
       <view v-if="!ready && !loadError" class="status">
-        <text :style="{ color: theme.muted }">正在读取归档</text>
+        <text :style="{ color: theme.muted }">正在读取封盘回忆</text>
       </view>
       <view v-else-if="!ready" class="status">
         <text class="error" :style="{ color: theme.accent }">{{ loadError }}</text>
