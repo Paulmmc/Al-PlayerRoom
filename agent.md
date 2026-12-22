@@ -19,7 +19,7 @@
 
 ## 本地
 
-仓库根目录 `npm run dev:h5`，页面在 http://localhost:5173/ 。`server/` 里 `npm start`，接口在 http://127.0.0.1:3000/api/v1 。两个都要开，页面才有个人库。
+在项目根目录分别打开两个终端，运行 `npm --prefix server run start:test` 和 `npm run dev:h5`，浏览器打开 [http://localhost:5173/](http://localhost:5173/)。测试账号无需密码或微信授权，操作会保存到原个人数据库。已有后端先按 Ctrl+C 停止，切换启动模式后刷新网页。完整步骤与排查见 [v0.51 第 4 节](docs/v0.51.md)。
 
 默认使用微信登录。旧库升级、测试账号和本机联调见 [v0.51 第 4 节](docs/v0.51.md)。`server/` 运行 `npm run start:test` 使用原个人库测试账号 `p-me`，禁止绑定微信。林夏仍是本机演示账号 `p-demo`。库在 `server/data/pg`。不要清掉这份库，也不要拿演练覆盖它。
 
