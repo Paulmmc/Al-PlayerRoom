@@ -36,15 +36,13 @@ function resolveStatus(game: Game): PlayStatus {
 
 function resolveCover(game: Game): string {
   const cover = game.coverImage || ''
-  if (isCustomCover(cover)) return cover
+  if (game.editionId || isCustomCover(cover)) return cover
   if (cover.startsWith(`/static/games/${game.id}/`)) return cover
   const title = game.title.trim()
   const match = catalogGames.find(
     (item) => item.platform === game.platform && item.title.trim() === title,
   )
-  if (!match) return cover
-  const file = game.platform === 'steam' ? 'capsule.jpg' : 'cover.jpg'
-  return `/static/games/${match.id}/${file}`
+  return match?.coverImage ?? cover
 }
 
 const JOURNAL_TEXT_LIMIT = 1000

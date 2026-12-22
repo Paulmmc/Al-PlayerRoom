@@ -35,6 +35,10 @@ type AdventureSession = {
 
 let session: AdventureSession | null = null
 
+export function clearAdventureSession() {
+  session = null
+}
+
 export function adventureSession() {
   return session
 }

@@ -1,14 +1,20 @@
 <script setup lang="ts">
-import { onLaunch, onShow, onHide } from "@dcloudio/uni-app";
-onLaunch(() => {
-  console.log("App Launch");
-});
+import { onShow, onHide } from '@dcloudio/uni-app'
+import { libraryOwner } from './services/game-store'
+import { api } from './services/api'
+import { toLogin } from './services/session'
+
+let background = false
+onHide(() => { background = true })
 onShow(() => {
-  console.log("App Show");
-});
-onHide(() => {
-  console.log("App Hide");
-});
+  if (background && libraryOwner()) void api('GET', '/me').catch(() => {})
+  background = false
+})
+// #ifdef H5
+window.addEventListener('storage', event => {
+  if (event.key === 'playerroom.signedOut' && libraryOwner()) toLogin()
+})
+// #endif
 </script>
 <style>
 page {

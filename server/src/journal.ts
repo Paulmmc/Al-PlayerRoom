@@ -6,9 +6,8 @@ import { assetRoot, pool } from './database'
 import { ApiError } from './errors'
 import { sealedJournalMessage } from './seal'
 
-import { currentUser } from './actor'
+import { asUser, currentUser } from './actor'
 
-const USER = currentUser()
 const TEXT_LIMIT = 1000
 const PAGE_SIZE = 20
 const MONTH_PAGE = 12
@@ -206,16 +205,26 @@ function embedded(record: JournalRecord) {
   }
 }
 
-export async function recentForGame(userGameId: string) {
+export async function recentForGames(ids: string[]) {
   const result = await pool.query(
-    `${ENTRY_SQL}
-     WHERE e.user_game_id = $1 AND ug.user_id = $2 AND ug.removed_at IS NULL
-     ORDER BY e.entry_date DESC, e.created_at DESC, e.id DESC
-     LIMIT ${RECENT_ON_GAME}`,
-    [userGameId, USER],
+    `SELECT * FROM (
+       SELECT entries.*, row_number() OVER (
+         PARTITION BY user_game_id ORDER BY entry_date DESC, created_at DESC, id DESC
+       ) AS rank
+       FROM (${ENTRY_SQL}
+         WHERE e.user_game_id = ANY($1::text[]) AND ug.user_id = $2 AND ug.removed_at IS NULL
+       ) entries
+     ) ranked WHERE rank <= $3 ORDER BY user_game_id, rank`,
+    [ids, currentUser(), RECENT_ON_GAME],
   )
-  const records = await recordsFrom(result.rows)
-  return records.map(embedded)
+  const grouped = new Map<string, ReturnType<typeof embedded>[]>()
+  for (const record of await recordsFrom(result.rows)) {
+    const id = record.game.userGameId
+    const list = grouped.get(id) ?? []
+    list.push(embedded(record))
+    grouped.set(id, list)
+  }
+  return grouped
 }
 
 function pageSize(value: unknown) {
@@ -253,7 +262,7 @@ export async function journalCount(userGameId: string) {
      FROM journal_entries e
      JOIN user_games ug ON ug.id = e.user_game_id AND ug.user_id = $1 AND ug.removed_at IS NULL
      WHERE ug.id = $2`,
-    [USER, userGameId],
+    [currentUser(), userGameId],
   )
   return { entries: result.rows[0]?.entries ?? 0 }
 }
@@ -290,7 +299,7 @@ export async function listJournals(query: {
      ORDER BY e.entry_date DESC, e.created_at DESC, e.id DESC
      LIMIT $9`,
     [
-      USER,
+      currentUser(),
       query.userGameId || '',
       month,
       query.kind ? kind : '',
@@ -317,7 +326,7 @@ export async function journalStats(monthCursor?: string) {
      FROM journal_entries e
      JOIN user_games ug ON ug.id = e.user_game_id AND ug.user_id = $1 AND ug.removed_at IS NULL
      JOIN game_editions ed ON ed.id = ug.edition_id`,
-    [USER],
+    [currentUser()],
   )
   const months = await pool.query(
     `SELECT to_char(e.entry_date, 'YYYY-MM') AS month, COUNT(*)::int AS count
@@ -327,7 +336,7 @@ export async function journalStats(monthCursor?: string) {
      GROUP BY 1
      ORDER BY 1 DESC
      LIMIT $3`,
-    [USER, monthCursor || '', MONTH_PAGE + 1],
+    [currentUser(), monthCursor || '', MONTH_PAGE + 1],
   )
   const extra = months.rows.length > MONTH_PAGE
   const page = extra ? months.rows.slice(0, MONTH_PAGE) : months.rows
@@ -352,7 +361,7 @@ export async function reviewMonth(monthValue: unknown) {
      JOIN game_editions ed ON ed.id = ug.edition_id
      WHERE e.entry_date >= ($2 || '-01')::date
        AND e.entry_date < (($2 || '-01')::date + interval '1 month')`,
-    [USER, month],
+    [currentUser(), month],
   )
   const covers = await pool.query(
     `SELECT ug.id AS user_game_id, g.title, ed.cover_path, COUNT(*)::int AS count
@@ -365,7 +374,7 @@ export async function reviewMonth(monthValue: unknown) {
      GROUP BY ug.id, g.title, ed.cover_path
      ORDER BY count DESC, g.title
      LIMIT 4`,
-    [USER, month],
+    [currentUser(), month],
   )
   const featured = await pool.query(
     `${ENTRY_SQL}
@@ -374,7 +383,7 @@ export async function reviewMonth(monthValue: unknown) {
        AND e.entry_date < (($2 || '-01')::date + interval '1 month')
      ORDER BY e.entry_date DESC, e.created_at DESC, e.id DESC
      LIMIT ${REVIEW_PAGE}`,
-    [USER, month],
+    [currentUser(), month],
   )
   let usingRecent = false
   let rows = featured.rows
@@ -386,7 +395,7 @@ export async function reviewMonth(monthValue: unknown) {
          AND e.entry_date < (($2 || '-01')::date + interval '1 month')
        ORDER BY e.entry_date DESC, e.created_at DESC, e.id DESC
        LIMIT ${REVIEW_PAGE}`,
-      [USER, month],
+      [currentUser(), month],
     )
     rows = recent.rows
     usingRecent = rows.length > 0
@@ -409,7 +418,7 @@ export async function reviewMonth(monthValue: unknown) {
 export async function getJournal(id: string) {
   const result = await pool.query(
     `${ENTRY_SQL} WHERE e.id = $1 AND ug.user_id = $2`,
-    [id, USER],
+    [id, currentUser()],
   )
   if (!result.rows[0]) throw new ApiError(404, 'not_found', '没有这条手账')
   const [record] = await recordsFrom(result.rows)
@@ -418,8 +427,8 @@ export async function getJournal(id: string) {
 
 async function ownedGame(client: PoolClient, userGameId: string) {
   const result = await client.query(
-    `SELECT id, on_shelf FROM user_games WHERE id = $1 AND user_id = $2 AND removed_at IS NULL`,
-    [userGameId, USER],
+    `SELECT id, on_shelf FROM user_games WHERE id = $1 AND user_id = $2 AND removed_at IS NULL FOR UPDATE`,
+    [userGameId, currentUser()],
   )
   if (!result.rows[0]) throw new ApiError(404, 'not_found', '这款游戏不在个人库里')
   if (result.rows[0].on_shelf) throw new ApiError(409, 'sealed', sealedJournalMessage)
@@ -429,7 +438,7 @@ async function assertAssets(client: PoolClient, assetIds: string[]) {
   if (!assetIds.length) return
   const result = await client.query(
     `SELECT id FROM assets WHERE owner_id = $1 AND id = ANY($2::text[])`,
-    [USER, assetIds],
+    [currentUser(), assetIds],
   )
   if (result.rows.length !== assetIds.length) throw new ApiError(400, 'invalid', '有图片已失效，请重新选择')
 }
@@ -459,7 +468,7 @@ async function writeImages(client: PoolClient, entryId: string, assetIds: string
 }
 
 async function loadRecord(client: PoolClient, id: string) {
-  const result = await client.query(`${ENTRY_SQL} WHERE e.id = $1 AND ug.user_id = $2`, [id, USER])
+  const result = await client.query(`${ENTRY_SQL} WHERE e.id = $1 AND ug.user_id = $2`, [id, currentUser()])
   if (!result.rows[0]) throw new ApiError(404, 'not_found', '没有这条手账')
   const images = await client.query(
     `SELECT i.id, i.asset_id, i.position, a.width, a.height
@@ -491,6 +500,14 @@ export async function createJournal(
   const payloadHash = hashPayload({ userGameId, entryDate, text, kind, assetIds })
   try {
     return await withClient(async (client) => {
+      const prior = await client.query(
+        `SELECT payload_hash, result FROM journal_requests
+         WHERE owner_id = $1 AND operation = 'create' AND idempotency_key = $2`, [currentUser(), key],
+      )
+      if (prior.rowCount) {
+        if (prior.rows[0].payload_hash !== payloadHash) throw new ApiError(409, 'conflict', '这次保存的内容和上次不一致')
+        return prior.rows[0].result as JournalRecord
+      }
       await ownedGame(client, userGameId)
       await assertAssets(client, assetIds)
       const id = randomUUID()
@@ -507,7 +524,7 @@ export async function createJournal(
       await client.query(
         `INSERT INTO journal_requests (owner_id, operation, idempotency_key, payload_hash, result)
          VALUES ($1, 'create', $2, $3, $4::jsonb)`,
-        [USER, key, payloadHash, JSON.stringify(record)],
+        [currentUser(), key, payloadHash, JSON.stringify(record)],
       )
       return record
     })
@@ -517,7 +534,7 @@ export async function createJournal(
     const existing = await pool.query(
       `SELECT payload_hash, result FROM journal_requests
        WHERE owner_id = $1 AND operation = 'create' AND idempotency_key = $2`,
-      [USER, key],
+      [currentUser(), key],
     )
     if (!existing.rows[0]) throw error
     if (existing.rows[0].payload_hash !== payloadHash) {
@@ -525,6 +542,15 @@ export async function createJournal(
     }
     return existing.rows[0].result as JournalRecord
   }
+}
+
+async function lockEntryGame(client: PoolClient, id: string) {
+  const parent = await client.query(
+    `SELECT ug.id FROM user_games ug JOIN journal_entries e ON e.user_game_id = ug.id
+     WHERE e.id = $1 AND ug.user_id = $2 FOR UPDATE OF ug`, [id, currentUser()],
+  )
+  if (!parent.rowCount) throw new ApiError(404, 'not_found', '没有这条手账')
+  return parent.rows[0].id as string
 }
 
 export async function patchJournal(
@@ -535,14 +561,15 @@ export async function patchJournal(
     throw new ApiError(400, 'invalid', '缺少版本')
   }
   return withClient(async (client) => {
+    const gameId = await lockEntryGame(client, id)
     const current = await client.query(
       `SELECT e.text, e.kind, e.featured, to_char(e.entry_date, 'YYYY-MM-DD') AS entry_date,
               e.version, e.legacy_image_lost, ug.removed_at, ug.on_shelf
        FROM journal_entries e
        JOIN user_games ug ON ug.id = e.user_game_id
-       WHERE e.id = $1 AND ug.user_id = $2
+       WHERE e.id = $1 AND ug.user_id = $2 AND ug.id = $3
        FOR UPDATE OF e`,
-      [id, USER],
+      [id, currentUser(), gameId],
     )
     if (!current.rows[0]) throw new ApiError(404, 'not_found', '没有这条手账')
     if (current.rows[0].removed_at) throw new ApiError(409, 'removed', '游戏已移出个人库')
@@ -586,13 +613,14 @@ export async function patchJournal(
 export async function deleteJournal(id: string, version: unknown) {
   if (version === undefined || !Number.isFinite(Number(version))) throw new ApiError(400, 'invalid', '缺少版本')
   return withClient(async (client) => {
+    const gameId = await lockEntryGame(client, id)
     const current = await client.query(
       `SELECT e.version, e.user_game_id
        FROM journal_entries e
        JOIN user_games ug ON ug.id = e.user_game_id
-       WHERE e.id = $1 AND ug.user_id = $2
+       WHERE e.id = $1 AND ug.user_id = $2 AND ug.id = $3
        FOR UPDATE OF e`,
-      [id, USER],
+      [id, currentUser(), gameId],
     )
     if (!current.rows[0]) throw new ApiError(404, 'not_found', '没有这条手账')
     if (Number(current.rows[0].version) !== Number(version)) {
@@ -652,7 +680,7 @@ export async function saveUpload(file?: { buffer?: Buffer; size?: number }, allo
   await pool.query(
     `INSERT INTO assets (id, owner_id, storage_key, mime, bytes, width, height)
      VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-    [id, USER, storageKey.replace(/\\/g, '/'), mime, buffer.length, size.width, size.height],
+    [id, currentUser(), storageKey.replace(/\\/g, '/'), mime, buffer.length, size.width, size.height],
   )
   return { id, url: assetUrl(id), mime, bytes: buffer.length, width: size.width, height: size.height }
 }
@@ -660,7 +688,7 @@ export async function saveUpload(file?: { buffer?: Buffer; size?: number }, allo
 export async function readAssetFile(id: string) {
   const result = await pool.query(
     `SELECT storage_key, mime FROM assets WHERE id = $1 AND owner_id = $2`,
-    [id, USER],
+    [id, currentUser()],
   )
   if (!result.rows[0]) throw new ApiError(404, 'not_found', '没有这张图片')
   const file = path.join(assetRoot(), result.rows[0].storage_key)
@@ -679,8 +707,8 @@ function dataUrlBuffer(value: string) {
 
 export async function prepareJournal() {
   const pending = await pool.query(
-    `SELECT e.id, e.image
-     FROM journal_entries e
+    `SELECT e.id, e.image, ug.user_id
+     FROM journal_entries e JOIN user_games ug ON ug.id = e.user_game_id
      WHERE e.image <> ''
        AND NOT EXISTS (SELECT 1 FROM journal_images i WHERE i.entry_id = e.id)`,
   )
@@ -695,7 +723,7 @@ export async function prepareJournal() {
       continue
     }
     try {
-      const saved = await saveUpload({ buffer: decoded, size: decoded.length }, true)
+      const saved = await asUser(row.user_id, () => saveUpload({ buffer: decoded, size: decoded.length }, true))
       await pool.query(
         `INSERT INTO journal_images (id, entry_id, asset_id, position) VALUES ($1, $2, $3, 0)
          ON CONFLICT (entry_id, position) DO NOTHING`,
@@ -716,6 +744,7 @@ export async function prepareJournal() {
   const stale = await pool.query(
     `SELECT id, storage_key FROM assets a
      WHERE a.created_at < now() - interval '7 days'
+       AND NOT EXISTS (SELECT 1 FROM users u WHERE u.avatar_id = a.id)
        AND NOT EXISTS (SELECT 1 FROM journal_images i WHERE i.asset_id = a.id)`,
   )
   for (const row of stale.rows) {

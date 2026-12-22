@@ -1,3 +1,4 @@
+import { libraryOwner } from './game-store'
 export const journalState = {
   dirty: false,
   focusId: '',
@@ -26,10 +27,11 @@ export type JournalDraft = {
 }
 
 function keyOf(entryId: string) {
-  return `playerroom.journalDraft.p-me.${entryId || 'new'}`
+  return `playerroom.journalDraft.${libraryOwner()}.${entryId || 'new'}`
 }
 
 export function readJournalDraft(entryId: string): JournalDraft | null {
+  if (!libraryOwner()) return null
   try {
     const raw = uni.getStorageSync(keyOf(entryId))
     if (!raw || typeof raw !== 'object') return null
@@ -42,6 +44,7 @@ export function readJournalDraft(entryId: string): JournalDraft | null {
 }
 
 export function writeJournalDraft(entryId: string, draft: JournalDraft) {
+  if (!libraryOwner()) return false
   try {
     uni.setStorageSync(keyOf(entryId), draft)
     return true
@@ -51,6 +54,7 @@ export function writeJournalDraft(entryId: string, draft: JournalDraft) {
 }
 
 export function clearJournalDraft(entryId: string) {
+  if (!libraryOwner()) return
   try {
     uni.removeStorageSync(keyOf(entryId))
   } catch {

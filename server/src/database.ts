@@ -36,6 +36,14 @@ async function usersTable() {
 async function openEmbedded(initialise: boolean) {
   const embedded = config.embedded
   if (!embedded) return
+  // A maintenance command can use the cluster already owned by the local service.
+  if (existsSync(path.join(embedded.dataDir, 'postmaster.pid'))) {
+    const running = await pool.query('SHOW data_directory').catch(() => null)
+    if (running) {
+      if (path.resolve(running.rows[0].data_directory) !== path.resolve(embedded.dataDir)) throw Error('本地端口连接到了其他数据库')
+      return
+    }
+  }
   const version = path.join(embedded.dataDir, 'PG_VERSION')
   postgres = new EmbeddedPostgres({
     databaseDir: embedded.dataDir,
@@ -73,10 +81,6 @@ export async function connectDatabase() {
   await openEmbedded(false)
   ensureAssets()
   if (!(await usersTable())) throw new Error('数据库还没有建好。在 server 目录运行 npm run db:init')
-  if (config.production) {
-    const found = await pool.query('SELECT 1 FROM users WHERE id = $1', [config.userId])
-    if (!found.rowCount) throw new Error('正式环境没有用户 p-me，已停止启动')
-  }
 }
 
 /** 第一次建库并执行表结构。库已经存在时不再重复执行。 */
@@ -89,7 +93,18 @@ export async function initDatabase() {
     return
   }
   await pool.query(readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'))
+  await prepareAuth()
+  await prepareCatalog()
   console.log('数据库已建好')
+}
+
+export async function prepareCatalog() {
+  await pool.query(readFileSync(path.join(__dirname, 'catalog.sql'), 'utf8'))
+}
+
+export async function prepareAuth() {
+  const sql = readFileSync(path.join(__dirname, 'auth.sql'), 'utf8')
+  await pool.query(sql)
 }
 
 export async function stopDatabase() {

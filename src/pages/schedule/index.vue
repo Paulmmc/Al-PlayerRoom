@@ -12,9 +12,9 @@
                 <picker mode="date" :value="dateInputText(selectedDay)" @change="selectDate($event.detail.value)"><view class="month">{{ monthLabel }}</view></picker>
                 <button class="arrow" aria-label="下一周" @click="shiftWeek(7)">›</button>
               </template>
-              <picker v-else class="jump" mode="date" :value="dateInputText(today)" @change="jumpDate($event.detail.value)"><view>▦ 跳到日期</view></picker>
+              <picker v-else class="jump" mode="date" :value="dateInputText(today)" @change="jumpDate($event.detail.value)"><view>选日期</view></picker>
               <button class="today" @click="goToday">今天</button>
-              <button class="today" @click="openYear">全年概览</button>
+              <button class="today" @click="openYear">全年</button>
             </view>
             <view v-if="view === 'week'" class="week">
               <view v-for="day in weekDays" :key="day" class="week-day" :class="{ selected: day === selectedDay }" @click="selectDay(day)">
@@ -24,7 +24,7 @@
               </view>
             </view>
             <SlidePick :options="filters" :value="filter" v-bind="pickColors" @pick="setFilter" />
-            <text class="load-summary">今天待玩 {{ loadSummary.todayOpen }} 条 · 未来待玩 {{ loadSummary.futureOpen }} 条</text>
+            <text v-if="view === 'all'" class="load-summary">待玩 · 今天 {{ loadSummary.todayOpen }} 条 · 之后 {{ loadSummary.futureOpen }} 条</text>
           </view>
           <view class="list-content" :class="[dayMotion, listCue]">
             <ScheduleDay
@@ -270,6 +270,7 @@ function refresh() {
   if (selectedDay.value === today.value)
     selectedDay.value = now;
   today.value = now;
+  showFromCache();
   return reloadFromStorage().then(() => {
     library.value = listMyGames();
   });
@@ -449,7 +450,7 @@ function enqueue(planId: string, work: () => Promise<void>) {
   return next;
 }
 function failSave(result: string) {
-  const title = result === 'conflict'
+  const title = result === 'sealed' ? sealedPlanMessage : result === 'conflict'
     ? '安排刚被改过，已重新载入'
     : result === 'too_many'
       ? '一次最多10项目标'
@@ -710,13 +711,12 @@ async function undoLast() {
     showFromCache();
     return;
   }
-  const title = current.kind === 'delete'
+  const title = result === 'sealed' ? sealedPlanMessage : current.kind === 'delete'
     ? result === 'duplicate' ? '这一天已有安排，无法撤销' : result === 'failed' ? '保存失败' : '游戏已不存在，无法撤销'
     : '撤销失败';
   uni.showToast({ title, icon: 'none' });
 }
 onLoad((query) => {
-  refresh();
   if (query?.gameId)
     sheet.value = { at: today.value, gameId: String(query.gameId) };
 });

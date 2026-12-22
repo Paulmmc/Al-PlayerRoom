@@ -59,7 +59,7 @@ await client.connect()
 
 const TODAY = '2026-12-14'
 const library = [
-  { id: 'demo-sw-sekiro', edition: 'db-sw-09', until: '2026-06-28', note: '苇名已经打穿', title: '只狼：影逝二度' },
+  { id: 'demo-sw-sekiro', edition: 'db-st-06', until: '2026-06-28', note: '苇名已经打穿', title: '只狼：影逝二度' },
   { id: 'demo-sw-cells', edition: 'db-sw-05', until: '2026-12-07', note: '连着打了好几层', title: '死亡细胞' },
   { id: 'demo-ps-bg3', edition: 'db-ps-10', until: '2026-12-10', note: '营地阵容定下来了', title: '博德之门3' },
   { id: 'demo-ps-tsushima', edition: 'db-ps-03', until: '2026-12-31', note: '还在第一条路上', title: '对马岛之魂' },

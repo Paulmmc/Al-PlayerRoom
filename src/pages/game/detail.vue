@@ -2,7 +2,7 @@
   <view v-if="game" class="page" :class="{ still: quietMotion }" :style="{ background: theme.pageBg }">
     <view class="hero-cover">
       <image
-        v-if="cover"
+        v-if="cover && !broken" @error="broken = true"
         class="hero-image fade-in"
         :src="cover"
         mode="aspectFill"
@@ -37,6 +37,7 @@
           class="note-input"
           type="text"
           v-model="note"
+          :disabled="saving"
           maxlength="40"
           placeholder="写一句备注"
           placeholder-class="note-placeholder"
@@ -45,15 +46,19 @@
           @blur="saveNote"
         />
       </view>
-      <text class="archive-state" :style="{ color: theme.muted }">{{ isSealed(game) ? sealedDetailState : '未封盘' }}</text>
+      <GameNotice :message="message" :action="action" :note="note" @action="retry" />
+      <button v-if="retrySave && dirty && !issue" :style="{ color: theme.accent, background: theme.cardBg }" :disabled="saving" @click="commitShelf">保存修改</button>
       <view class="actions">
-        <button class="act solid" :disabled="isSealed(game)" :style="isSealed(game) ? { background: theme.tabBg, color: theme.muted } : { background: theme.accent, color: theme.tabActiveText }" @click="openPlan">排期</button>
-        <button class="act ghost" :disabled="isSealed(game)" :style="isSealed(game) ? { color: theme.muted, borderColor: theme.muted } : { color: theme.accent, borderColor: theme.accent }" @click="writeJournal">记一笔</button>
+        <button v-if="isSealed(game)" class="act solid" :style="{ background: theme.tabActiveBg, color: theme.tabActiveText }" @click="openMemory">封盘回忆</button>
+        <template v-else>
+          <button class="act solid" :style="{ background: theme.accent, color: theme.tabActiveText }" @click="openPlan">排期</button>
+          <button class="act ghost" :style="{ color: theme.accent, borderColor: theme.accent }" @click="writeJournal">记一笔</button>
+        </template>
         <button class="act ghost" :style="{ color: theme.accent, borderColor: theme.accent }" @click="toggleShelf">{{ game.onShelf ? '开封' : '封盘' }}</button>
       </view>
     </view>
 
-    <view class="panel intro fade-in-late" :style="{ background: theme.cardBg }">
+    <view class="panel intro fade-in-late" :style="{ background: theme.cardBg, color: theme.text }">
       <view v-if="game.tags.length" class="tags">
         <text
           v-for="tag in game.tags"
@@ -66,12 +71,12 @@
       </view>
       <text v-if="game.summary.trim()" class="summary" :class="{ open: summaryOpen }" :style="{ color: theme.muted }">{{ game.summary }}</text>
       <text v-if="summaryLong" class="fold" :style="{ color: theme.accent }" @click="summaryOpen = !summaryOpen">{{ summaryOpen ? '收起' : '展开' }}</text>
+      <EditionFacts :item="game" />
     </view>
 
     <view class="journal fade-in-late">
       <view class="journal-head">
         <text class="section-label" :style="{ color: theme.text }">手账</text>
-        <text class="journal-add" :style="{ color: theme.muted }">最近记录</text>
       </view>
       <text v-if="!recentJournal.length" class="journal-empty" :style="{ color: theme.muted }">还没有记录</text>
       <view
@@ -89,7 +94,7 @@
     <button class="delete-btn" @click="confirmDelete">从游戏库移除</button>
   </view>
   <view v-else class="page empty" :style="{ background: theme.pageBg }">
-    <text class="empty-text">游戏不存在</text>
+    <GameNotice :message="message" :action="action" :note="note" @action="retry" />
   </view>
   <BackTop v-if="game" :distance="distance" @top="toTop" />
   <view v-if="sealed" class="overlay seal-overlay" @wheel.prevent @touchmove.stop.prevent @click.self="dismissSeal">
@@ -108,6 +113,9 @@
 </template>
 
 <script setup lang="ts">
+import EditionFacts from '../../components/EditionFacts.vue'
+import GameNotice from '../../components/GameNotice.vue'
+import { useGameDraft } from '../../composables/useGameDraft'
 import { computed, nextTick, onUnmounted, ref } from 'vue'
 import { quietMotion } from '../../composables/useMotion'
 import { onBackPress, onHide, onLoad, onShow } from '@dcloudio/uni-app'
@@ -116,24 +124,18 @@ import { usePageOffset } from '../../composables/usePageOffset'
 import PlanSheet from '../../components/PlanSheet.vue'
 import {
   gameCover,
-  getGame,
   platformLabel,
-  reloadFromStorage,
   removeGame,
-  setOnShelf,
-  updateGame,
 } from '../../services/catalog'
 import { appearanceTheme } from '../../services/appearance'
-import { isSealed, sealedDetailState } from '../../services/seal'
+import { isSealed } from '../../services/seal'
 import { libraryPlatform, applyLibraryNav } from '../../services/library-theme'
 import { doneGoalCount, playedDayCount } from '../../services/play-summary'
 import { journalDateLabel, journalKindLabel, shanghaiToday } from '../../services/journal-date'
 import type { Game, JournalEntry, JournalRecord } from '../../types/catalog'
 
 const { distance, toTop } = usePageOffset()
-const gameId = ref('')
-const game = ref<Game | undefined>()
-const note = ref('')
+const { gameId, game, note, onShelf, saving, dirty, issue, message, action, refresh, saveDraft, retry } = useGameDraft()
 const planOpen = ref(false)
 const summaryOpen = ref(false)
 const theme = appearanceTheme
@@ -144,6 +146,7 @@ const platformText = computed(() =>
   game.value ? platformLabel(game.value.platform) : '',
 )
 
+const broken = ref(false)
 const cover = computed(() => (game.value ? gameCover(game.value) : ''))
 
 const maskStyle = computed(() => {
@@ -222,32 +225,22 @@ function allJournal() {
   uni.navigateTo({ url: `/pages/journal/index?userGameId=${game.value.id}` })
 }
 
-let committedNote = ''
-
-async function refresh() {
-  if (!gameId.value) return
-  const draft = note.value
-  const dirty = draft.trim().slice(0, 40) !== committedNote
-  await reloadFromStorage()
-  const previous = game.value?.id
-  game.value = getGame(gameId.value)
-  if (game.value?.id !== previous) summaryOpen.value = false
-  const saved = game.value?.note ?? ''
-  if (!dirty) note.value = saved
-  committedNote = saved
-  if (game.value) {
-    applyLibraryNav(game.value.title)
-  }
+async function refreshPage() {
+  await refresh()
+  if (game.value) applyLibraryNav(game.value.title)
 }
 
 onLoad((query) => {
   gameId.value = query?.id ?? ''
-  refresh()
 })
 
-onShow(() => {
-  refresh()
-})
+onShow(refreshPage)
+
+function openMemory() {
+  const pages = getCurrentPages()
+  if (pages[pages.length - 2]?.route === 'pages/game/memory') uni.navigateBack()
+  else uni.navigateTo({ url: '/pages/game/memory?id=' + encodeURIComponent(gameId.value) })
+}
 
 function openPlan() {
   if (isSealed(game.value)) return
@@ -256,7 +249,7 @@ function openPlan() {
 
 function planSaved(message: string) {
   planOpen.value = false
-  refresh()
+  void refreshPage()
   uni.showToast({ title: message, icon: 'none' })
 }
 
@@ -297,19 +290,22 @@ function reviewSeal() {
   uni.navigateTo({ url: '/pages/shelf/index' })
 }
 async function toggleShelf() {
-  if (!game.value || sealing.value || sealed.value) return
+  if (pendingNote) await pendingNote
+  if (!game.value || issue.value || saving.value || sealing.value || sealed.value) return
+  onShelf.value = !game.value.onShelf
+  await commitShelf()
+}
+
+const retrySave = ref(false)
+async function commitShelf() {
+  if (!game.value || saving.value || !dirty.value) return
+  const sealingNow = onShelf.value && !game.value.onShelf
   const token = visit
-  const on = !game.value.onShelf
   sealing.value = true
   try {
-    const updated = await setOnShelf(game.value.id, on)
-    if (token !== visit) return
-    if (!updated) {
-      uni.showToast({ title: on ? '封盘失败' : '开封失败', icon: 'none' })
-      return
-    }
-    game.value = updated
-    if (!on || !updated.onShelf) return
+    const updated = await saveDraft()
+    retrySave.value = !updated
+    if (token !== visit || !sealingNow || !updated?.onShelf) return
     sealed.value = true
     // #ifdef H5
     returnFocus = document.activeElement as HTMLElement | null
@@ -322,19 +318,13 @@ async function toggleShelf() {
   }
 }
 
-async function saveNote() {
-  if (!game.value) return
-  const next = note.value.trim().slice(0, 40)
-  note.value = next
-  if (next === game.value.note) return
-  const updated = await updateGame(game.value.id, { note: next })
-  if (!updated) {
-    uni.showToast({ title: '保存失败', icon: 'none' })
-    return
-  }
-  game.value = updated
-  committedNote = updated.note
-  note.value = updated.note
+let pendingNote: Promise<Game | undefined> | undefined
+function saveNote() {
+  if (!game.value || saving.value || issue.value || onShelf.value !== game.value.onShelf) return
+  pendingNote = saveDraft().then(result => {
+    retrySave.value = !result
+    return result
+  }).finally(() => { pendingNote = undefined })
 }
 
 function confirmDelete() {

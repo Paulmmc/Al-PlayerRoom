@@ -3,7 +3,10 @@
     <NavMenu title="首页" current="dashboard" />
     <view class="page" :class="opening">
       <view class="hello">
-        <view class="avatar" :style="{ background: theme.accent, color: theme.tabActiveText }">{{ player.initial }}</view>
+        <view class="avatar" :style="{ background: theme.accent, color: theme.tabActiveText }">
+          <image v-if="player.avatarId" class="portrait" :src="mediaUrl('/me/assets/' + player.avatarId + '/content')" mode="aspectFill" />
+          <text v-else>{{ player.initial }}</text>
+        </view>
         <view class="hello-copy">
           <text class="name" :style="{ color: theme.text }">{{ greeting }}，{{ player.name }}</text>
           <text class="sub" :style="{ color: theme.muted }">{{ subLine }}</text>
@@ -106,7 +109,7 @@
           </view>
         </template>
         <view v-else class="quiet">
-          <text class="note" :style="{ color: theme.muted }">留下手账或完成目标后，这里会翻到你的冒险</text>
+          <text class="note" :style="{ color: theme.muted }">记手账或完成目标后，这里会留下回忆</text>
         </view>
       </view>
 
@@ -123,16 +126,15 @@
         </view>
         <template v-else-if="emptyLibrary">
           <text class="empty-title" :style="{ color: theme.text }">游戏库还没有游戏</text>
-          <text class="note" :style="{ color: theme.muted }">先入库一款，再安排今天的冒险。</text>
           <view class="primary pr-press" :style="{ background: theme.accent, color: theme.tabActiveText }" @click="goAdd">去入库</view>
         </template>
         <template v-else-if="!todayRows.length && !todayStale">
-          <text class="empty-title" :style="{ color: theme.text }">今天还没有排期</text>
+          <text class="empty-title" :style="{ color: theme.text }">今天暂无安排</text>
           <view v-if="recommendation" class="recommend" :style="{ background: theme.pageBg }">
             <image v-if="coverOf(recommendation.id)" class="plan-cover" :src="coverOf(recommendation.id)" mode="aspectFill" @error="markCoverBroken(recommendation.id)" />
             <view v-else class="plan-cover thumb-fallback" :style="{ background: theme.accent, color: theme.tabActiveText }">{{ recommendation.title.slice(0, 1) }}</view>
             <view class="plan-copy">
-              <text class="meta" :style="{ color: theme.muted }">今日推荐 · {{ platformOf(recommendation.id) }}</text>
+              <text class="meta" :style="{ color: theme.muted }">推荐 · {{ platformOf(recommendation.id) }}</text>
               <text class="game" :style="{ color: theme.text }">{{ recommendation.title }}</text>
             </view>
           </view>
@@ -229,6 +231,8 @@ import {
   gameCover,
   getJournal,
   getMe,
+  refreshPlayer,
+  libraryLoaded,
   listJournals,
   listMyGames,
   platformLabel,
@@ -496,7 +500,11 @@ function armClock() {
 
 async function loadLibrary() {
   const seq = ++librarySeq
-  if (todayStatus.value !== 'ok') todayStatus.value = 'loading'
+  if (libraryLoaded()) {
+    games.value = listMyGames()
+    libraryKnown.value = true
+    todayStatus.value = 'ok'
+  } else if (todayStatus.value !== 'ok') todayStatus.value = 'loading'
   const ok = await reloadFromStorage()
   if (!pageAlive || seq !== librarySeq) return
   touchClock()
@@ -674,6 +682,7 @@ onShow(() => {
   pendingScroll = adventureSession()?.scrollTop || 0
   touchClock()
   armClock()
+  void refreshPlayer()
   loadStats()
   loadLibrary()
   loadJournals()
@@ -698,6 +707,7 @@ onUnload(() => {
 </script>
 
 <style scoped>
+.portrait { width: 100%; height: 100%; border-radius: 50%; }
 .screen { min-height: 100vh; }
 .page {
   padding: 12rpx 28rpx calc(250rpx + env(safe-area-inset-bottom));

@@ -42,6 +42,6 @@ export const GOAL_TEMPLATES: GoalTemplate[] = [
   { id: 'bg3-fight', text: '打完眼前这一场战斗', editions: ['db-ps-10'], spoiler: false, repeatable: false },
   { id: 'bg3-grove', text: '走进德鲁伊树林', editions: ['db-ps-10'], spoiler: true, repeatable: false },
 
-  { id: 'sekiro-deflect', text: '把一次弹反练顺', editions: ['db-sw-09'], spoiler: false, repeatable: true },
-  { id: 'sekiro-idol', text: '找到下一个佛雕', editions: ['db-sw-09'], spoiler: false, repeatable: true },
+  { id: 'sekiro-deflect', text: '把一次弹反练顺', editions: ['db-sw-09', 'db-st-06'], spoiler: false, repeatable: true },
+  { id: 'sekiro-idol', text: '找到下一个佛雕', editions: ['db-sw-09', 'db-st-06'], spoiler: false, repeatable: true },
 ]

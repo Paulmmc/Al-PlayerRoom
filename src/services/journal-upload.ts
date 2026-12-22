@@ -1,3 +1,4 @@
+import { headers, sessionGeneration, toLogin } from './session'
 import { API } from './api'
 
 const LIMIT = 2 * 1024 * 1024
@@ -88,11 +89,15 @@ export async function prepareImage(path: string) {
 
 export function uploadJournalImage(filePath: string) {
   return new Promise<UploadedAsset>((resolve, reject) => {
+    const generation = sessionGeneration()
     uni.uploadFile({
+      header: headers(),
       url: `${API}/me/assets`,
       filePath,
       name: 'file',
       success: (res) => {
+        if (generation !== sessionGeneration()) return reject(new Error('账号已切换'))
+        if (res.statusCode === 401) toLogin()
         let body: { message?: string } = {}
         try {
           body = JSON.parse(res.data || '{}')

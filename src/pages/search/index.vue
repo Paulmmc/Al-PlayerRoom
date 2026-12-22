@@ -58,12 +58,13 @@ const eshopOnly = computed(
 const emptyText = computed(() => '没有找到相关游戏')
 
 async function refresh() {
+  results.value = searchMyGames(keyword.value)
   await reloadFromStorage()
   results.value = searchMyGames(keyword.value)
 }
 
 watch(keyword, () => {
-  refresh()
+  results.value = searchMyGames(keyword.value)
 })
 
 onShow(() => {
@@ -74,7 +75,7 @@ onShow(() => {
 async function toggleShelf(id: string) {
   const game = getGame(id)
   if (!game) return
-  const updated = await setOnShelf(id, !game.onShelf)
+  const updated = await setOnShelf(id, !game.onShelf, game.version)
   if (!updated) {
     uni.showToast({ title: '封盘失败', icon: 'none' })
     return

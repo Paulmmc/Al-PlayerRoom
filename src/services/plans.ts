@@ -17,6 +17,7 @@ function failCode(error: unknown) {
 
 function taskFailure(error: unknown) {
   const code = failCode(error)
+  if (code === 'sealed') return 'sealed' as const
   if (code === 'conflict') return 'conflict' as const
   if (code === 'too_many') return 'too_many' as const
   if (code === 'invalid') return 'invalid' as const
@@ -38,7 +39,7 @@ export async function addPlayPlan(gameId: string, at: number, tasks: string[] = 
     return await owned(`/me/games/${gameId}/plans`, 'POST', { at, tasks })
   } catch (error) {
     const code = failCode(error)
-    if (code === 'duplicate' || code === 'invalid' || code === 'too_many') return code
+    if (code === 'sealed' || code === 'duplicate' || code === 'invalid' || code === 'too_many') return code
     return 'failed' as const
   }
 }
@@ -50,6 +51,7 @@ export async function addPlayPlans(gameId: string, startAt: number, endAt: numbe
     return { status: 'saved' as const, added: result.added, skipped: result.skipped }
   } catch (error) {
     const code = failCode(error)
+    if (code === 'sealed') return { status: 'sealed' as const }
     if (code === 'duplicate') return { status: 'duplicate' as const }
     if (code === 'invalid') return { status: 'invalid' as const }
     if (code === 'inverted') return { status: 'inverted' as const }
@@ -104,6 +106,7 @@ export async function updatePlayPlan(
     return await owned(`/me/plans/${planId}`, 'PATCH', patch)
   } catch (error) {
     const code = failCode(error)
+    if (code === 'sealed') return 'sealed' as const
     if (code === 'duplicate') return 'duplicate' as const
     if (code === 'invalid' || code === 'too_many') return 'invalid' as const
     if (code === 'conflict') return 'conflict' as const
@@ -132,6 +135,7 @@ export async function restorePlayPlan(gameId: string, plan: { id: string; at: nu
     return await owned(`/me/plans/${plan.id}/restore`, 'POST', { userGameId: gameId, at: plan.at, played: plan.played, tasks: plan.tasks ?? [] })
   } catch (error) {
     const code = failCode(error)
+    if (code === 'sealed') return 'sealed' as const
     if (code === 'duplicate') return 'duplicate' as const
     return 'failed' as const
   }

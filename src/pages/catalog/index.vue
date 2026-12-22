@@ -9,7 +9,7 @@
         placeholder-class="placeholder"
         confirm-type="search"
         @input="queueSearch"
-        @confirm="searchNow"
+        @confirm="searchNow(true)" maxlength="120"
       />
       <text v-if="keyword" class="clear" @click="clearKeyword">清空</text>
     </view>
@@ -17,9 +17,9 @@
     <view v-if="loading && !items.length" class="hint">正在加载</view>
     <view v-else-if="failed && !items.length" class="hint">
       <text>资料库暂时没有连上</text>
-      <button class="retry" @click="searchNow">重试</button>
+      <button class="retry" @click="searchNow(true)">重试</button>
     </view>
-    <view v-else-if="ready && !items.length" class="hint">没有找到这款游戏</view>
+    <view v-else-if="ready && !items.length" class="hint">{{ emptyText }}</view>
     <view v-else class="grid">
       <view v-for="item in items" :key="item.editionId" class="card">
         <view class="cover-wrap" @click="openEdition(item)">
@@ -47,7 +47,7 @@
 import { useCue } from '../../composables/useMotion'
 const { cue: joined, play: joinedNow } = useCue()
 import { computed, reactive, ref } from 'vue'
-import { onLoad, onShow } from '@dcloudio/uni-app'
+import { onLoad, onShow, onUnload } from '@dcloudio/uni-app'
 import BackTop from '../../components/BackTop.vue'
 import { usePageOffset } from '../../composables/usePageOffset'
 import SlidePick from '../../components/SlidePick.vue'
@@ -111,7 +111,8 @@ onShow(() => {
 
 function queueSearch() {
   if (debounce) clearTimeout(debounce)
-  debounce = setTimeout(searchNow, 300)
+  ++requestId
+  debounce = setTimeout(() => searchNow(), 300)
 }
 
 function clearKeyword() {
@@ -134,14 +135,31 @@ function setScope(value: string) {
   searchNow()
 }
 
-async function searchNow() {
+const emptyText = ref('')
+const messages: Record<string,string> = {
+  queued: '本地暂无匹配，正在查找',
+  review: '已找到候选，待核对',
+  unavailable: '外部资料暂时不可用',
+  empty: '没有找到这款游戏',
+}
+onUnload(() => {
+  ++requestId
+  if (debounce) clearTimeout(debounce)
+})
+
+async function searchNow(discover = false, polls = 0) {
+  if (debounce) clearTimeout(debounce)
   const id = ++requestId
   loading.value = true
   failed.value = false
   moreFailed.value = false
   try {
-    const page = await searchCatalog(catalogPlatform(), keyword.value)
+    const page = await searchCatalog(catalogPlatform(), keyword.value, undefined, discover)
     if (id !== requestId) return
+    emptyText.value = messages[page.discovery || ''] || (keyword.value.trim() ? '本地暂无匹配，按搜索键继续查找' : '暂无游戏')
+    if (page.discovery === 'queued' && polls < 4) {
+      debounce = setTimeout(() => searchNow(true, polls + 1), 2000)
+    }
     items.value = page.items
     nextCursor.value = page.nextCursor
     ready.value = true

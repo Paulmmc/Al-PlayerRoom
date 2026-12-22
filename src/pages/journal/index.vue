@@ -4,12 +4,6 @@
     <view class="page">
       <scroll-view class="list" scroll-y :scroll-top="listTop" :scroll-with-animation="listSmooth" :scroll-into-view="anchor" @scroll="onListScroll" @scrolltolower="more">
         <view class="sheet">
-          <view class="hero">
-            <view class="hero-copy">
-              <text class="headline">我的游戏手账</text>
-              <text class="sub" :style="{ color: theme.muted }">把每一次冒险，留在这里</text>
-            </view>
-          </view>
           <view class="stats" :style="{ background: theme.cardBg }">
         <view class="stat">
           <text class="num">{{ stats.entries }}</text>
@@ -45,7 +39,7 @@
       </view>
       <view class="review" :style="{ background: theme.cardBg }" @click="openReview">
         <text class="cal">▦</text>
-        <text class="review-title">全游戏月度回顾</text>
+        <text class="review-title">月度回顾</text>
         <text class="review-month" :style="{ color: theme.muted }">{{ reviewMonthLabel }}</text>
         <text class="go" :style="{ color: theme.muted }">›</text>
       </view>
@@ -53,7 +47,7 @@
           <text v-if="refreshing" class="note" :style="{ color: theme.muted }">正在更新</text>
           <text v-if="error" class="note" :style="{ color: theme.muted }">{{ error }}</text>
           <text v-else-if="loading && !items.length" class="note" :style="{ color: theme.muted }">正在读取手账</text>
-          <view v-else-if="!items.length" class="note">
+          <view v-else-if="!items.length" class="note empty-note">
             <text :style="{ color: theme.muted }">{{ emptyText }}</text>
             <text v-if="filtered" class="link" :style="{ color: theme.accent }" @click="resetFilters">重置筛选</text>
             <text v-else-if="!games.length" class="link" :style="{ color: theme.accent }" @click="goAdd">去添加游戏</text>
@@ -212,7 +206,7 @@ const gameLabel = computed(() => games.value.find((game) => game.id === gameId.v
 const monthLabel = computed(() => (month.value ? monthTitle(month.value) : '全部月份'))
 const kindLabel = computed(() => kinds.find((item) => item.id === kind.value)?.label || '全部类型')
 const filtered = computed(() => !!(gameId.value || month.value || kind.value || featured.value))
-const emptyText = computed(() => (filtered.value ? '当前筛选没有记录' : '你还没有写过手账'))
+const emptyText = computed(() => (filtered.value ? '当前筛选没有记录' : '还没有手账'))
 const reviewMonthLabel = computed(() => monthTitle(month.value || shanghaiToday().slice(0, 7)))
 const rows = computed(() => {
   let last = ''
@@ -422,17 +416,15 @@ function remove(item: JournalRecord) {
 }
 .page { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .sheet { box-sizing: border-box; width: 100%; padding: 12rpx 28rpx 0; }
-.hero, .filters, .stats, .review, .chip { display: flex; align-items: center; }
-.hero { gap: 16rpx; }
-.hero-copy { flex: 1; min-width: 0; }
-.headline { display: block; font-size: 40rpx; font-weight: 700; }
-.sub, .note { display: block; font-size: 24rpx; }
-.stats { margin-top: 16rpx; border-radius: 20rpx; padding: 20rpx 8rpx; }
+.filters, .stats, .review, .chip { display: flex; align-items: center; }
+.note { display: block; padding: 20rpx 0; font-size: 26rpx; }
+.empty-note { text-align: center; padding: 88rpx 12rpx; line-height: 1.7; }
+.stats { border-radius: 20rpx; padding: 18rpx 8rpx; }
 .stat { flex: 1; min-width: 0; text-align: center; }
-.num, .label { display: block; }
-.num { font-size: 40rpx; font-weight: 700; }
-.label { font-size: 22rpx; margin-top: 4rpx; }
-.rule { width: 2rpx; height: 48rpx; opacity: 0.35; }
+
+.num { margin-right: 8rpx; font-size: 32rpx; font-weight: 700; }
+.label { font-size: 24rpx; }
+.rule { width: 2rpx; height: 32rpx; opacity: 0.25; }
 .filters { gap: 12rpx; margin-top: 16rpx; }
 .chip { flex: 1; min-width: 0; justify-content: center; gap: 6rpx; min-height: 64rpx; padding: 0 12rpx; border-radius: 999rpx; font-size: 24rpx; }
 .chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

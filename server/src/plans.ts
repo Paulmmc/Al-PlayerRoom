@@ -5,28 +5,14 @@ import { ApiError } from './errors'
 import { cleanTarget, getOwned, shanghaiDate } from './library'
 import { sealedPlanMessage } from './seal'
 
-const USER = currentUser()
 
-async function requireOwned(id: string) {
-  const result = await pool.query(
-    `SELECT id, on_shelf FROM user_games WHERE id = $1 AND user_id = $2 AND removed_at IS NULL`,
-    [id, USER],
-  )
-  if (!result.rows[0]) throw new ApiError(404, 'not_found', '没有这款游戏')
-  return result.rows[0] as { id: string; on_shelf: boolean }
-}
-
-async function assertOpen(id: string) {
-  const row = await requireOwned(id)
-  if (row.on_shelf) throw new ApiError(409, 'sealed', sealedPlanMessage)
-}
-
-async function sealedGame(client: Sql, id: string) {
+async function assertOpen(client: Sql, id: string) {
   const result = await client.query(
-    `SELECT on_shelf FROM user_games WHERE id = $1 AND user_id = $2 AND removed_at IS NULL`,
-    [id, USER],
+    `SELECT on_shelf FROM user_games WHERE id = $1 AND user_id = $2 AND removed_at IS NULL FOR UPDATE`,
+    [id, currentUser()],
   )
-  return result.rows[0]?.on_shelf === true
+  if (!result.rowCount) throw new ApiError(404, 'not_found', '没有这款游戏')
+  if (result.rows[0].on_shelf) throw new ApiError(409, 'sealed', sealedPlanMessage)
 }
 
 const TASK_LIMIT = 10
@@ -103,6 +89,7 @@ async function withTransaction<T>(work: (client: Sql) => Promise<T>) {
 }
 
 function datesBetween(startAt: number, endAt: number) {
+  if (!Number.isFinite(startAt) || !Number.isFinite(endAt)) throw new ApiError(400, 'invalid', '日期不正确')
   const start = shanghaiDate(startAt)
   const end = shanghaiDate(endAt)
   if (end < start) throw new ApiError(400, 'inverted', '结束日期不能早于开始日期')
@@ -125,13 +112,19 @@ async function insertPlan(client: Sql, id: string, userGameId: string, date: str
 }
 
 async function lockPlan(client: Sql, planId: string) {
+  const parent = await client.query(
+    `SELECT ug.id FROM user_games ug JOIN play_plans p ON p.user_game_id = ug.id
+     WHERE p.id = $1 AND ug.user_id = $2 AND ug.removed_at IS NULL FOR UPDATE OF ug`,
+    [planId, currentUser()],
+  )
+  if (!parent.rowCount) throw new ApiError(404, 'missing', '原安排已不存在')
   const current = await client.query(
-    `SELECT p.id, p.user_game_id, p.plan_date::text, p.played, p.version
+    `SELECT ug.on_shelf, p.id, p.user_game_id, p.plan_date::text, p.played, p.version
      FROM play_plans p
      JOIN user_games ug ON ug.id = p.user_game_id
-     WHERE p.id = $1 AND ug.user_id = $2 AND p.removed_at IS NULL AND ug.removed_at IS NULL
+     WHERE p.id = $1 AND ug.user_id = $2 AND p.removed_at IS NULL AND ug.removed_at IS NULL AND ug.id = $3
      FOR UPDATE OF p`,
-    [planId, USER],
+    [planId, currentUser(), parent.rows[0].id],
   )
   if (!current.rows[0]) throw new ApiError(404, 'missing', '原安排已不存在')
   return current.rows[0]
@@ -173,11 +166,11 @@ async function replaceTasksFromPatch(
 }
 
 export async function addPlan(userGameId: string, at: number, body: { tasks?: unknown; target?: string } = {}) {
-  await assertOpen(userGameId)
   const tasks = newTasks(body)
   const date = shanghaiDate(at)
   const id = `p-${Date.now()}-${randomUUID().slice(0, 8)}`
   await withTransaction(async (client) => {
+    await assertOpen(client, userGameId)
     await assertDayFree(client, userGameId, date, id)
     await insertPlan(client, id, userGameId, date)
     await writeTasks(client, id, tasks, 'new')
@@ -192,10 +185,10 @@ export async function addPlanRange(
   target?: string,
   taskList?: unknown,
 ) {
-  await assertOpen(userGameId)
   const days = datesBetween(startAt, endAt)
   const tasks = newTasks({ tasks: taskList, target })
   const added = await withTransaction(async (client) => {
+    await assertOpen(client, userGameId)
     const existing = await client.query(
       `SELECT plan_date::text FROM play_plans WHERE user_game_id = $1 AND removed_at IS NULL AND plan_date = ANY($2::date[])`,
       [userGameId, days],
@@ -222,7 +215,7 @@ export async function patchPlan(
   const userGameId = await withTransaction(async (client) => {
     const row = await lockPlan(client, planId)
     assertVersion(row, patch.version)
-    if ((patch.at != null || patch.tasks !== undefined || patch.target !== undefined) && await sealedGame(client, row.user_game_id)) {
+    if ((patch.at != null || patch.tasks !== undefined || patch.target !== undefined) && row.on_shelf) {
       throw new ApiError(409, 'sealed', sealedPlanMessage)
     }
     const date = patch.at == null ? row.plan_date : shanghaiDate(patch.at)
@@ -252,7 +245,6 @@ export async function addPlanTask(planId: string, text: string, version?: number
   if (!clean) throw new ApiError(400, 'invalid', '先写一点目标')
   const userGameId = await withTransaction(async (client) => {
     const row = await lockPlan(client, planId)
-    if (await sealedGame(client, row.user_game_id)) throw new ApiError(409, 'sealed', sealedPlanMessage)
     if (idempotencyKey) {
       const prior = await client.query(
         `SELECT task_id FROM plan_task_requests WHERE plan_id = $1 AND idempotency_key = $2`,
@@ -260,6 +252,7 @@ export async function addPlanTask(planId: string, text: string, version?: number
       )
       if (prior.rows[0]) return row.user_game_id as string
     }
+    if (row.on_shelf) throw new ApiError(409, 'sealed', sealedPlanMessage)
     assertVersion(row, version)
     const count = await client.query(`SELECT COUNT(*)::int AS count FROM plan_tasks WHERE plan_id = $1`, [planId])
     if (Number(count.rows[0].count) >= TASK_LIMIT) throw new ApiError(400, 'too_many', '一次最多10项目标')
@@ -295,7 +288,7 @@ export async function patchPlanTask(
   const userGameId = await withTransaction(async (client) => {
     const row = await lockPlan(client, planId)
     assertVersion(row, patch.version)
-    if (text !== undefined && await sealedGame(client, row.user_game_id)) throw new ApiError(409, 'sealed', sealedPlanMessage)
+    if (text !== undefined && row.on_shelf) throw new ApiError(409, 'sealed', sealedPlanMessage)
     const current = await client.query(`SELECT done, body FROM plan_tasks WHERE id = $1 AND plan_id = $2`, [taskId, planId])
     if (!current.rows[0]) throw new ApiError(404, 'not_found', '没有这项目标')
     await client.query(
@@ -327,22 +320,18 @@ export async function deletePlanTask(planId: string, taskId: string, version?: n
 }
 
 export async function deletePlan(planId: string) {
-  const current = await pool.query(
-    `SELECT p.user_game_id FROM play_plans p
-     JOIN user_games ug ON ug.id = p.user_game_id
-     WHERE p.id = $1 AND ug.user_id = $2 AND p.removed_at IS NULL`,
-    [planId, USER],
-  )
-  if (!current.rows[0]) throw new ApiError(404, 'not_found', '原安排已不存在')
-  await pool.query(`UPDATE play_plans SET removed_at = now() WHERE id = $1`, [planId])
-  return getOwned(current.rows[0].user_game_id)
+  const gameId = await withTransaction(async client => {
+    const row = await lockPlan(client, planId)
+    await client.query('UPDATE play_plans SET removed_at = now() WHERE id = $1', [planId])
+    return row.user_game_id as string
+  })
+  return getOwned(gameId)
 }
 
 export async function restorePlan(
   userGameId: string,
   plan: { id: string; at: number; played?: boolean; target?: string; tasks?: unknown },
 ) {
-  await assertOpen(userGameId)
   const date = shanghaiDate(plan.at)
   const tasks = plan.tasks !== undefined
     ? readTasks(plan.tasks)
@@ -350,17 +339,20 @@ export async function restorePlan(
       ? [{ text: cleanTarget(plan.target), done: false }]
       : undefined
   await withTransaction(async (client) => {
+    await assertOpen(client, userGameId)
     const clash = await client.query(
       `SELECT id FROM play_plans WHERE user_game_id = $1 AND removed_at IS NULL AND (plan_date = $2 OR id = $3)`,
       [userGameId, date, plan.id],
     )
     if (clash.rows[0]) throw new ApiError(409, 'duplicate', '这一天已有安排，无法撤销')
-    await client.query(
+    const restored = await client.query(
       `INSERT INTO play_plans (id, user_game_id, plan_date, played, target, removed_at, tasks_ready)
        VALUES ($1, $2, $3, $4, '', NULL, true)
-       ON CONFLICT (id) DO UPDATE SET removed_at = NULL, plan_date = EXCLUDED.plan_date, played = EXCLUDED.played, tasks_ready = true`,
+       ON CONFLICT (id) DO UPDATE SET removed_at = NULL, plan_date = EXCLUDED.plan_date, played = EXCLUDED.played, tasks_ready = true
+       WHERE play_plans.user_game_id = EXCLUDED.user_game_id AND play_plans.removed_at IS NOT NULL`,
       [plan.id, userGameId, date, plan.played === true],
     )
+    if (!restored.rowCount) throw new ApiError(409, 'conflict', '无法恢复这条安排')
     if (tasks) await writeTasks(client, plan.id, tasks, 'restore')
   })
   return getOwned(userGameId)

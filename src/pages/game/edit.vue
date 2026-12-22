@@ -1,13 +1,13 @@
 <template>
-  <view v-if="ready" class="page" :style="pageTheme">
+  <view v-if="game" class="page" :style="pageTheme">
     <view class="cover-wrap">
-      <image v-if="coverImage" class="cover-image" :src="coverImage" mode="aspectFill" />
-      <view v-else class="cover-color" :style="{ backgroundColor: coverColor }">
-        <text class="cover-title-fallback">{{ title }}</text>
+      <image v-if="game.coverImage" class="cover-image" :src="game.coverImage" mode="aspectFill" />
+      <view v-else class="cover-color" :style="{ backgroundColor: game.coverColor }">
+        <text class="cover-title-fallback">{{ game.title }}</text>
       </view>
     </view>
-    <text class="catalog-name">{{ title }}</text>
-    <text class="catalog-hint">{{ summary }}</text>
+    <text class="catalog-name">{{ game.title }}</text>
+    <text class="catalog-hint">{{ game.summary }}</text>
 
     <view class="field">
       <text class="label">封盘</text>
@@ -31,6 +31,7 @@
           class="input"
           type="text"
           v-model="note"
+          :disabled="saving"
           maxlength="40"
           placeholder="写一句备注，例如二周目"
           placeholder-class="placeholder"
@@ -39,46 +40,30 @@
       </view>
     </view>
 
-    <button v-if="!isCreate" class="save-btn" :loading="saving" @click="save">保存</button>
+    <GameNotice :message="message" :action="action" :note="note" @action="retry" />
+    <button :disabled="saving || !!issue" class="save-btn" :loading="saving" @click="save">保存</button>
   </view>
-  <view v-else class="page empty">
-    <text class="empty-text">游戏不存在</text>
+  <view v-else class="page empty" :style="pageTheme">
+    <GameNotice :message="message" :action="action" :note="note" @action="retry" />
   </view>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
-import {
-  getGame,
-  reloadFromStorage,
-  setOnShelf,
-  updateGame,
-  PLATFORM_LABELS,
-  PLATFORMS,
-} from '../../services/catalog'
+import GameNotice from '../../components/GameNotice.vue'
+import { useGameDraft } from '../../composables/useGameDraft'
+import { computed, ref } from 'vue'
+import { onLoad, onShow } from '@dcloudio/uni-app'
+import { PLATFORMS } from '../../services/catalog'
 import { appearanceTheme } from '../../services/appearance'
 import { libraryPlatform, applyLibraryNav } from '../../services/library-theme'
 import ChoiceMenu from '../../components/ChoiceMenu.vue'
 import { SHELF_MENU } from '../../components/choice-menus'
-import type { Game, Platform } from '../../types/catalog'
+import type { Platform } from '../../types/catalog'
 
-const platforms = PLATFORMS
-const labels = PLATFORM_LABELS
 const shelfOptions = SHELF_MENU
 const openMenu = ref<'shelf' | null>(null)
 
-const ready = ref(false)
-const isCreate = ref(false)
-const saving = ref(false)
-const gameId = ref('')
-const title = ref('')
-const summary = ref('')
-const platform = ref<Platform>('switch')
-const coverColor = ref('#2a3350')
-const coverImage = ref<string | undefined>()
-const tags = ref<string[]>([])
-const onShelf = ref(false)
+const { gameId, game, note, onShelf, saving, dirty, issue, message, action, refresh, saveDraft, retry } = useGameDraft()
 const theme = appearanceTheme
 const pageTheme = computed(() => ({
   background: theme.value.pageBg,
@@ -89,9 +74,8 @@ const pageTheme = computed(() => ({
   '--on-accent': theme.value.tabActiveText,
   '--track': theme.value.tabBg,
 }))
-const note = ref('')
 
-onLoad(async (query) => {
+onLoad((query) => {
   const id = String(query?.id ?? '').trim()
   const mode = String(query?.mode ?? '').trim()
   const qPlatform = query?.platform as Platform | undefined
@@ -108,23 +92,12 @@ onLoad(async (query) => {
     return
   }
 
-  isCreate.value = false
   gameId.value = id
-  await reloadFromStorage()
-  const game = getGame(id)
-  if (!game) {
-    ready.value = false
-    return
-  }
-  title.value = game.title
-  summary.value = game.summary
-  platform.value = game.platform
-  coverColor.value = game.coverColor
-  coverImage.value = game.coverImage || undefined
-  onShelf.value = game.onShelf
-  note.value = game.note
-  ready.value = true
   applyLibraryNav('编辑游戏')
+})
+
+onShow(() => {
+  if (gameId.value) void refresh()
 })
 
 function toggleMenu(which: 'shelf') {
@@ -132,22 +105,19 @@ function toggleMenu(which: 'shelf') {
 }
 
 function pickShelf(value: string) {
+  if (saving.value) return
   onShelf.value = value === 'showing'
   openMenu.value = null
 }
 
 async function save() {
-  if (!ready.value || saving.value || isCreate.value) return
-  saving.value = true
-  const updated = await updateGame(gameId.value, { note: note.value })
-  if (!updated) {
-    uni.showToast({ title: '保存失败', icon: 'none' })
-    saving.value = false
+  if (!game.value || saving.value || issue.value) return
+  if (!dirty.value) {
+    uni.navigateBack()
     return
   }
-  const shelved = await setOnShelf(updated.id, onShelf.value)
-  if (onShelf.value && !shelved) uni.showToast({ title: '封盘失败', icon: 'none' })
-  saving.value = false
+  if (!await saveDraft()) return
+  saving.value = true
   uni.showToast({ title: '已保存', icon: 'success' })
   setTimeout(() => uni.navigateBack(), 400)
 }
@@ -207,7 +177,6 @@ async function save() {
 
 .field {
   position: relative;
-  z-index: 2;
   margin-bottom: 28rpx;
 }
 

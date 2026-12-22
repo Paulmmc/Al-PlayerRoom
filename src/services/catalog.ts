@@ -21,13 +21,17 @@ import {
   PLATFORMS,
 } from '../types/catalog'
 import {
-  findMyGameIndex,
+  acceptLibrary,
+  libraryOwner,
+  libraryRevision,
+  selectOwner,
   getGames,
   replaceOwned,
-  setGames,
+  removeOwned,
   setLibraryError,
 } from './game-store'
 import { api } from './api'
+import { onResetProfile } from './session'
 import type { ApiFailure } from './api'
 import { latestSuccess } from './latest-result'
 import { isPlayStatus, normalizeNote } from './normalize'
@@ -49,7 +53,7 @@ export {
 } from './plans'
 export { dateInputText, parseDateInput } from './plan-range'
 export { localMidnight } from './normalize'
-export { libraryError } from './game-store'
+export { libraryError, libraryLoaded } from './game-store'
 
 const COVER_COLORS = [
   '#2F6B4A',
@@ -62,47 +66,57 @@ const COVER_COLORS = [
   '#2EC4B6',
 ]
 
-const livePlayer = reactive({ ...mePlayer })
-let shownPlayerId = CURRENT_PLAYER_ID
+const livePlayer = reactive<Player>({ ...mePlayer })
+onResetProfile(() => {
+  profileRequest = undefined
+  Object.assign(livePlayer, mePlayer, { avatarId: '', linked: false, local: false })
+})
 
-const readLibrary = latestSuccess<Game[]>({
+export function applyPlayer(profile: Pick<Player, 'id' | 'name' | 'bio' | 'avatarId' | 'linked' | 'local'>) {
+  selectOwner(profile.id)
+  Object.assign(livePlayer, profile, { initial: Array.from(profile.name || '我')[0] })
+}
+
+export async function saveProfile(name: string, bio: string, avatarId: string) {
+  applyPlayer(await api<Player>('PATCH', '/me', { name, bio, avatarId }))
+}
+
+export const reloadFromStorage = latestSuccess<Game[]>({
+  revision: libraryRevision,
   load: () => api<Game[]>('GET', '/me/games'),
-  commit: (list) => {
-    const id = list.find((game) => game.playerId)?.playerId
-    if (id) shownPlayerId = id
-    setGames(list)
-    setLibraryError('')
-  },
+  commit: acceptLibrary,
   fail: (error) => {
     setLibraryError((error as ApiFailure).message || '游戏库暂时没有连上')
   },
 })
 
-async function refreshPlayer() {
+let profileRequest: Promise<void> | undefined
+
+export function refreshPlayer() {
+  if (!profileRequest) profileRequest = readPlayer().finally(() => { profileRequest = undefined })
+  return profileRequest
+}
+
+async function readPlayer() {
+  const owner = libraryOwner()
   try {
-    const profile = await api<{ id: string; name: string; bio: string }>('GET', '/me')
-    if (profile.name) {
-      livePlayer.name = profile.name
-      livePlayer.initial = Array.from(profile.name)[0] || '我'
-    }
-    if (typeof profile.bio === 'string') livePlayer.bio = profile.bio
+    const profile = await api<Player>('GET', '/me')
+    if (owner !== libraryOwner() && profile.id !== libraryOwner()) return
+    applyPlayer(profile)
   } catch {
     /* 称呼保留上次读到的 */
   }
 }
 
-export function reloadFromStorage() {
-  return Promise.all([refreshPlayer(), readLibrary()]).then(([, ok]) => ok)
-}
-
-export async function searchCatalog(platform?: Platform, q?: string, cursor?: string) {
+export async function searchCatalog(platform?: Platform, q?: string, cursor?: string, discover = false) {
   const query = [
     `platform=${platform || ''}`,
     `q=${encodeURIComponent(q || '')}`,
-    `pageSize=20`,
+    'pageSize=20',
+    discover ? 'discover=1' : '',
     cursor ? `cursor=${encodeURIComponent(cursor)}` : '',
   ].filter(Boolean).join('&')
-  return api<{ items: CatalogEdition[]; nextCursor: string | null }>('GET', `/catalog/games?${query}`)
+  return api<{ items: CatalogEdition[]; discovery?: string; nextCursor: string | null }>('GET', `/catalog/games?${query}`)
 }
 
 export async function getEdition(editionId: string) {
@@ -116,7 +130,7 @@ export async function joinEdition(editionId: string) {
 }
 
 export function listMyGames(): Game[] {
-  return getGames().filter((game) => game.playerId === shownPlayerId)
+  return getGames().slice()
 }
 
 /** 资料库：仅该平台的正例种子 + game-catalog（封面按平台循环本地图） */
@@ -149,7 +163,7 @@ export function getMe(): Player {
 }
 
 export function listGamesByPlayer(playerId: string): Game[] {
-  if (playerId !== CURRENT_PLAYER_ID) {
+  if (playerId !== CURRENT_PLAYER_ID && playerId !== livePlayer.id) {
     return []
   }
   return listMyGames()
@@ -196,25 +210,18 @@ async function owned(path: string, method: string, body?: unknown) {
   return game
 }
 
-export async function setOnShelf(id: string, on: boolean): Promise<Game | undefined> {
-  const current = getGames().find((game) => game.id === id)
-  if (current?.onShelf === on) return current
-  try {
-    return await owned(`/me/games/${id}`, 'PATCH', { onShelf: on, version: current && 'version' in current ? (current as Game & { version?: number }).version : undefined })
-  } catch (error) {
-    if ((error as ApiFailure).code === 'shelf_full') return undefined
-    return undefined
-  }
+export function updateGame(id: string, patch: GamePatch, version: number | undefined) {
+  return owned(`/me/games/${id}`, 'PATCH', {
+    status: patch.status && isPlayStatus(patch.status) ? patch.status : undefined,
+    note: patch.note !== undefined ? normalizeNote(patch.note) : undefined,
+    onShelf: patch.onShelf,
+    version,
+  })
 }
 
-export async function updateGame(id: string, patch: GamePatch): Promise<Game | undefined> {
-  const current = getGames().find((game) => game.id === id)
+export async function setOnShelf(id: string, on: boolean, version: number | undefined) {
   try {
-    return await owned(`/me/games/${id}`, 'PATCH', {
-      status: patch.status && isPlayStatus(patch.status) ? patch.status : undefined,
-      note: patch.note !== undefined ? normalizeNote(patch.note) : undefined,
-      version: current && 'version' in current ? (current as Game & { version?: number }).version : undefined,
-    })
+    return await updateGame(id, { onShelf: on }, version)
   } catch {
     return undefined
   }
@@ -223,7 +230,7 @@ export async function updateGame(id: string, patch: GamePatch): Promise<Game | u
 export async function removeGame(id: string): Promise<boolean> {
   try {
     await api('DELETE', `/me/games/${id}`)
-    setGames(getGames().filter((game) => game.id !== id))
+    removeOwned(id)
     return true
   } catch {
     return false
@@ -325,6 +332,8 @@ export function searchMyGames(keyword: string): Game[] {
     const label = PLATFORM_LABELS[game.platform].toLowerCase()
     const haystack = [
       game.title,
+      game.originalTitle,
+      ...(game.aliases || []),
       game.summary,
       ...game.tags,
       game.platform,

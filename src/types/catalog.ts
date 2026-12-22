@@ -29,6 +29,9 @@ export const STATUS_COLORS: Record<PlayStatus, string> = {
 }
 
 export interface Player {
+  avatarId?: string
+  local?: boolean
+  linked?: boolean
   id: string
   name: string
   bio: string
@@ -110,6 +113,9 @@ export interface CatalogEdition {
   gameId: string
   editionId: string
   title: string
+  originalTitle?: string
+  aliases?: string[]
+  details?: Record<string,string>
   summary: string
   tags: string[]
   platform: Platform
@@ -141,10 +147,14 @@ export interface PlayPlan {
 }
 
 export interface Game {
+  version?: number
   id: string
   /** 资料库版本。专属目标按它匹配，旧缓存里可能没有。 */
   editionId?: string
   title: string
+  originalTitle?: string
+  aliases?: string[]
+  details?: Record<string,string>
   summary: string
   tags: string[]
   platform: Platform
@@ -178,6 +188,7 @@ export type GamePatch = Partial<
     | 'tags'
     | 'status'
     | 'note'
+    | 'onShelf'
   >
 >
 

@@ -1,29 +1,38 @@
-/** 多次读取只提交最新一次的成功结果。更早的调用等待这次结果，不把失效当成成功。 */
-
+/** 相同代次共享读取。写入使未完成的读取失效，其调用者等待新结果。 */
 export function latestSuccess<T>(options: {
+  revision: () => number
   load: () => Promise<T>
   commit: (value: T) => void
   fail: (error: unknown) => void
 }): () => Promise<boolean> {
-  let seq = 0
-  let tail: Promise<boolean> = Promise.resolve(false)
+  let latest: { revision: number; result: Promise<boolean>; pending: boolean } | undefined
+
   return function read(): Promise<boolean> {
-    const mine = ++seq
-    const box: { run?: Promise<boolean> } = {}
-    const run = (async () => {
+    const revision = options.revision()
+    if (latest?.pending && latest.revision === revision) return latest.result
+
+    const request = { revision, result: Promise.resolve(false), pending: true }
+    latest = request
+    function superseded() {
+      if (latest?.revision !== options.revision()) return read()
+      if (latest !== request) return latest.result
+    }
+    request.result = (async () => {
       try {
         const value = await options.load()
-        if (mine !== seq) return tail === box.run ? false : tail
+        const replacement = superseded()
+        if (replacement) return replacement
         options.commit(value)
         return true
       } catch (error) {
-        if (mine !== seq) return tail === box.run ? false : tail
+        const replacement = superseded()
+        if (replacement) return replacement
         options.fail(error)
         return false
+      } finally {
+        request.pending = false
       }
     })()
-    box.run = run
-    tail = run
-    return run
+    return request.result
   }
 }

@@ -1,3 +1,4 @@
+import { sealedPlanMessage } from '../services/seal'
 import { reactive } from 'vue'
 import {
   addPlayPlan,
@@ -26,6 +27,7 @@ const dayMessages: Record<string, string> = {
   duplicate: '这一天已经排过这款',
   invalid: '请选择有效日期',
   too_many: '一次最多10项目标',
+  sealed: sealedPlanMessage,
   failed: '保存失败',
 }
 
@@ -35,6 +37,7 @@ const rangeMessages: Record<string, string> = {
   inverted: '结束日期不能早于开始日期',
   'too-long': '一次最多安排366天',
   'too-many': '一次最多10项目标',
+  sealed: sealedPlanMessage,
   failed: '保存失败',
   missing: '没有这款游戏',
 }

@@ -51,7 +51,7 @@
 import { getCurrentInstance, ref } from 'vue'
 import { mediaUrl } from '../services/api'
 import { appearanceTheme } from '../services/appearance'
-import { getMe } from '../services/catalog'
+import { getMe, refreshPlayer } from '../services/catalog'
 import { APPEARANCES, APPEARANCE_ORDER } from '../theme/store'
 import type { AppearanceId } from '../theme/store'
 
@@ -64,6 +64,7 @@ const props = defineProps<{
   stats?: { entries: number; games: number; featured: number }
   covers?: { userGameId: string; title: string; coverImage: string }[]
 }>()
+const profileReady = refreshPlayer()
 const emit = defineEmits<{ close: [] }>()
 
 const theme = appearanceTheme
@@ -188,6 +189,7 @@ async function generate() {
       top += 24
     }
     if (withName.value) {
+      await profileReady
       context.fillText(getMe().name, 32, top)
       top += 24
     }

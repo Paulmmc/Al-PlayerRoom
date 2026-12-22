@@ -88,6 +88,7 @@ import { isSealed, openGames, sealedJournalMessage } from '../../services/seal'
 import { createJournal, getJournal, listMyGames, patchJournal, platformLabel, reloadFromStorage } from '../../services/catalog'
 import { JOURNAL_KINDS, countPoints, journalDateLabel, shanghaiToday } from '../../services/journal-date'
 import { clearJournalDraft, journalState, readJournalDraft, writeJournalDraft } from '../../services/journal-state'
+import { sessionGeneration } from '../../services/session'
 import { prepareImage, uploadJournalImage } from '../../services/journal-upload'
 import type { JournalKind } from '../../types/catalog'
 
@@ -285,7 +286,9 @@ function scheduleDraft() {
   timer = setTimeout(() => flushDraft(), 500)
 }
 
+const editSession = sessionGeneration()
 function flushDraft() {
+  if (editSession !== sessionGeneration()) return
   if (!ready.value || saving.value) return
   if (snapshot() === baseline) {
     draftState.value = 'idle'
@@ -327,6 +330,7 @@ async function addPath(path: string) {
   images.value = [...images.value, image]
   try {
     const prepared = await prepareImage(path)
+    if (editSession !== sessionGeneration()) return
     image.local = prepared
     const asset = await uploadJournalImage(prepared)
     image.assetId = asset.id

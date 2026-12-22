@@ -34,7 +34,11 @@
     "build:quickapp-webview": "uni build -p quickapp-webview",
     "build:quickapp-webview-huawei": "uni build -p quickapp-webview-huawei",
     "build:quickapp-webview-union": "uni build -p quickapp-webview-union",
-    "type-check": "vue-tsc --noEmit"
+    "type-check": "vue-tsc --noEmit",
+    "catalog:fetch": "node server/scripts/catalog.cjs fetch",
+    "catalog:check": "node server/scripts/catalog.cjs check",
+    "catalog:export": "node server/scripts/catalog.cjs export",
+    "test:library": "node scripts/library-check.cjs"
   },
   "dependencies": {
     "@dcloudio/uni-app": "3.0.0-5030420261029002",

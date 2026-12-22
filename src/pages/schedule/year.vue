@@ -77,7 +77,7 @@ import SlidePick from '../../components/SlidePick.vue'
 import { quietMotion } from '../../composables/useMotion'
 import { scrollAreaToTop } from '../../composables/usePageOffset'
 import { appearanceTheme } from '../../services/appearance'
-import { listMyGames, localMidnight, platformLabel, reloadFromStorage } from '../../services/catalog'
+import { libraryLoaded, listMyGames, localMidnight, platformLabel, reloadFromStorage } from '../../services/catalog'
 import { buildYearShelf, weekLanding, type YearFilter } from '../../services/play-summary'
 import { requestWeekDay } from '../../services/schedule-intent'
 import type { Game } from '../../types/catalog'
@@ -186,6 +186,10 @@ function backToWeek() {
 
 async function load() {
   today.value = localMidnight()
+  if (libraryLoaded()) {
+    library.value = listMyGames()
+    phase.value = 'ready'
+  }
   const had = library.value.length > 0 || phase.value === 'ready' || phase.value === 'stale'
   if (!had) phase.value = 'loading'
   const ok = await reloadFromStorage()

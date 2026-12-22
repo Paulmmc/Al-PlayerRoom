@@ -12,16 +12,16 @@
 
 ## 结构
 
-- 页面在 `src/pages`。启动页是首页 `dashboard`。菜单是首页、游戏库 `home`、排期 `schedule`、手账 `journal`。
+- 页面在 `src/pages`。启动先检查微信会话，登录后进入首页 `dashboard`。菜单是首页、游戏库 `home`、排期 `schedule`、手账 `journal`。
 - 个人库、排期、手账的读写只走 `src/services/catalog.ts`。
 - 后端在 `server/src`。普通启动只连接已有库。建库、资料同步、手账旧图清理是单独命令。
-- 资料库页面在 `src/pages/catalog`。介绍在 `src/data/game-catalog.ts` 和 `server/seed/catalog.json`。封面在 `src/static/games/<编号>/`：Switch、PS5 用 `cover.jpg`，Steam 用 `capsule.jpg`。`preview-*` 文件夹没有接进资料库。
+- 资料库页面在 `src/pages/catalog`。审核清单在 `server/seed/catalog.json`，旧缓存兼容表由 catalog:export 生成。升级见 docs/v0.50.md。封面在 `src/static/games/<编号>/`：Switch、PS5 用 `cover.jpg`，Steam 用 `capsule.jpg`。`preview-*` 文件夹没有接进资料库。
 
 ## 本地
 
 仓库根目录 `npm run dev:h5`，页面在 http://localhost:5173/ 。`server/` 里 `npm start`，接口在 http://127.0.0.1:3000/api/v1 。两个都要开，页面才有个人库。
 
-不设变量时用户是 `p-me`，库在 `server/data/pg`。不要清掉这份库，也不要拿演练覆盖它。`PLAYERROOM_USER=p-demo` 才是林夏。
+默认使用微信登录。旧库升级、测试账号和本机联调见 [v0.51 第 4 节](docs/v0.51.md)。`server/` 运行 `npm run start:test` 使用原个人库测试账号 `p-me`，禁止绑定微信。林夏仍是本机演示账号 `p-demo`。库在 `server/data/pg`。不要清掉这份库，也不要拿演练覆盖它。
 
 ## 不要改回去
 

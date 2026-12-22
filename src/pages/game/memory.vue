@@ -16,60 +16,69 @@
     <view v-else-if="phase === 'ready' && game" class="page">
       <text v-if="stale" class="warn" :style="{ color: theme.accent }">未能刷新，以下为上次读取的内容</text>
       <text v-if="stale" class="retry" :style="{ color: theme.accent }" @click="refresh">重试</text>
-      <view class="head">
-        <image v-if="cover" class="cover" :src="cover" mode="aspectFit" />
-        <view v-else class="cover fallback" :style="{ background: game.coverColor }" />
-        <view class="head-copy">
-          <text class="name" :style="{ color: theme.text }">{{ game.title }}</text>
-          <text class="meta" :style="{ color: theme.muted }">{{ platformName }}</text>
-          <text class="meta" :style="{ color: theme.muted }">{{ sealed }}</text>
-          <text v-if="earliest" class="meta" :style="{ color: theme.muted }">最早记录于 {{ earliest }}</text>
+      <view class="album" :style="{ background: theme.cardBg }">
+        <view class="head">
+          <image v-if="cover && !broken" class="cover" :src="cover" mode="aspectFit" @error="broken = true" />
+          <view v-else class="cover fallback" :style="{ background: game.coverColor }">{{ game.title.slice(0, 1) }}</view>
+          <view class="head-copy">
+            <text class="platform" :style="{ color: theme.accent }">{{ platformName }}</text>
+            <text class="name">{{ game.title }}</text>
+            <text class="meta" :style="{ color: theme.muted }">{{ sealed }}</text>
+          </view>
+        </view>
+        <view class="stats">
+          <view v-for="item in stats" :key="item.label" class="stat">
+            <text class="num">{{ item.value }}</text>
+            <text class="label" :style="{ color: theme.muted }">{{ item.label }}</text>
+          </view>
         </view>
       </view>
-      <view class="stats" :style="{ background: theme.cardBg }">
-        <view class="stat">
-          <text class="num" :style="{ color: theme.text }">{{ days }}</text>
-          <text class="label" :style="{ color: theme.muted }">已游玩天数</text>
-        </view>
-        <view class="stat">
-          <text class="num" :style="{ color: theme.text }">{{ goals }}</text>
-          <text class="label" :style="{ color: theme.muted }">达成目标</text>
-        </view>
-        <view class="stat">
-          <text class="num" :style="{ color: theme.text }">{{ journalTotal == null ? '—' : journalTotal }}</text>
-          <text class="label" :style="{ color: theme.muted }">手账条数</text>
-        </view>
+      <view v-if="game.summary || game.tags.length || game.originalTitle" class="intro">
+        <button class="summary-toggle" :aria-expanded="introOpen" @click="introOpen = !introOpen">
+          <text>游戏介绍</text>
+          <text class="fold" :style="{ color: theme.accent }">{{ introOpen ? '收起' : '展开' }}</text>
+        </button>
+        <text v-if="game.summary" class="summary" :class="{ clipped: !introOpen }" :style="{ color: introOpen ? theme.text : theme.muted }">{{ game.summary }}</text>
+        <template v-if="introOpen">
+          <text v-if="game.tags.length" class="genres" :style="{ color: theme.muted }">{{ game.tags.join('  ·  ') }}</text>
+          <EditionFacts :item="game" />
+        </template>
       </view>
       <text v-if="countStale" class="warn" :style="{ color: theme.accent }">手账数量为上次读取</text>
       <text v-else-if="countState === 'failed'" class="warn" :style="{ color: theme.accent }">手账数量暂未读取</text>
       <text v-if="countState === 'failed' || countStale" class="retry" :style="{ color: theme.accent }" @click="retryCount">重试数量</text>
 
-      <text class="section" :style="{ color: theme.text }">留下的瞬间</text>
-      <text v-if="featuredState === 'failed'" class="warn" :style="{ color: theme.accent }">喜爱暂未读取</text>
-      <text v-if="featuredState === 'failed'" class="retry" :style="{ color: theme.accent }" @click="retryFeatured">重试喜爱</text>
-      <text v-if="listState === 'loading' && !moments.length" class="hint" :style="{ color: theme.muted }">正在读取手账</text>
-      <template v-else-if="listState === 'failed' && !moments.length">
-        <text class="hint" :style="{ color: theme.muted }">手账暂时没有读到</text>
-        <text class="retry" :style="{ color: theme.accent }" @click="retryList">重试</text>
-      </template>
-      <template v-else-if="listState === 'ok' && !moments.length && (journalTotal ?? 0) > 0">
-        <text class="hint" :style="{ color: theme.muted }">暂未读到对应记录</text>
-        <text class="retry" :style="{ color: theme.accent }" @click="retryList">重试</text>
-      </template>
-      <text v-else-if="listState === 'ok' && !moments.length" class="hint" :style="{ color: theme.muted }">还没有手账</text>
-      <text v-if="listStale" class="warn" :style="{ color: theme.accent }">未能刷新，以下为上次读取的手账</text>
-      <text v-if="listStale" class="retry" :style="{ color: theme.accent }" @click="retryList">重试</text>
-      <MemoryMoment
-        v-for="item in moments"
-        :key="item.id"
-        :item="item"
-        :using-featured="usingFeatured"
-        @open="openJournal(item.id)"
-      />
-      <text class="link" :style="{ color: theme.accent }" @click="allJournals">查看这款游戏的手账 ›</text>
-
-      <text class="section" :style="{ color: theme.text }">一路做过的事</text>
-      <text v-if="!shownGroups.length" class="hint" :style="{ color: theme.muted }">还没有已游玩的安排或完成的目标</text>
+      <view class="tabs">
+        <SlidePick :options="tabs" :value="tab" :track="theme.tabBg" :thumb="theme.tabActiveBg"
+          :active="theme.tabActiveText" :muted="theme.muted" :accent="theme.accent" @pick="tab = $event" />
+      </view>
+      <view v-if="tab === 'journal'" class="memories">
+        <text v-if="featuredState === 'failed'" class="warn" :style="{ color: theme.accent }">喜爱暂未读取</text>
+        <text v-if="featuredState === 'failed'" class="retry" :style="{ color: theme.accent }" @click="retryFeatured">重试喜爱</text>
+        <text v-if="listState === 'loading' && !moments.length" class="hint" :style="{ color: theme.muted }">正在读取手账</text>
+        <template v-else-if="listState === 'failed' && !moments.length">
+          <text class="hint" :style="{ color: theme.muted }">手账暂时没有读到</text>
+          <text class="retry" :style="{ color: theme.accent }" @click="retryList">重试</text>
+        </template>
+        <template v-else-if="listState === 'ok' && !moments.length && (journalTotal ?? 0) > 0">
+          <text class="hint" :style="{ color: theme.muted }">暂未读到对应记录</text>
+          <text class="retry" :style="{ color: theme.accent }" @click="retryList">重试</text>
+        </template>
+        <text v-else-if="listState === 'ok' && !moments.length" class="hint" :style="{ color: theme.muted }">还没有手账</text>
+        <text v-if="listStale" class="warn" :style="{ color: theme.accent }">未能刷新，以下为上次读取的手账</text>
+        <text v-if="listStale" class="retry" :style="{ color: theme.accent }" @click="retryList">重试</text>
+        <MemoryMoment
+          v-for="item in moments"
+          :key="item.id"
+          :item="item"
+          :using-featured="usingFeatured"
+          @open="openJournal(item.id)"
+        />
+        <text v-if="moments.length || journalTotal" class="link" :style="{ color: theme.accent }" @click="allJournals">全部手账 ›</text>
+      </view>
+      <view v-else class="memories">
+      <text v-if="earliest" class="hint" :style="{ color: theme.muted }">最早游玩于 {{ earliest }}</text>
+      <text v-if="!shownGroups.length" class="hint" :style="{ color: theme.muted }">还没有游玩记录</text>
       <text v-if="!shownGroups.length && goals > 0" class="hint" :style="{ color: theme.muted }">目标总数包含其他日期记录</text>
       <view v-for="group in shownGroups" :key="group.day">
         <text class="day" :style="{ color: theme.text }">{{ group.label }}</text>
@@ -80,11 +89,11 @@
       </view>
       <text v-if="shownGroups.length < groups.length" class="link" :style="{ color: theme.accent }" @click="moreDays">加载更多经历</text>
 
-      <text class="hint" :style="{ color: theme.muted }">{{ sealedJournalMessage }}</text>
+      </view>
       <text v-if="stale" class="hint" :style="{ color: theme.muted }">请先重试读取，再开封</text>
       <view class="actions">
-        <text class="link" :style="{ color: theme.accent }" @click="openDetail">查看游戏详情</text>
-        <text v-if="!stale" class="link" :style="{ color: theme.accent }" @click="unseal">开封继续玩</text>
+        <text class="link" :style="{ color: theme.accent }" @click="openDetail">游戏详情</text>
+        <button v-if="!stale" class="resume" :style="{ background: theme.tabActiveBg, color: theme.tabActiveText }" @click="unseal">开封继续玩</button>
       </view>
     </view>
     <view v-else class="status">
@@ -100,7 +109,8 @@ import MemoryMoment from '../../components/MemoryMoment.vue'
 import SubNav from '../../components/SubNav.vue'
 import { sealDateText, shanghaiDateText } from '../../services/archive-album'
 import { appearanceTheme } from '../../services/appearance'
-import { sealedJournalMessage } from '../../services/seal'
+import SlidePick from '../../components/SlidePick.vue'
+import EditionFacts from '../../components/EditionFacts.vue'
 import { gameCover, getGame, journalCount, listJournals, platformLabel, reloadFromStorage, setOnShelf } from '../../services/catalog'
 import { memoryTimeline, momentListStatus } from '../../services/memory-view'
 import { doneGoalCount, earliestPlayedAt, playedDayCount } from '../../services/play-summary'
@@ -121,6 +131,10 @@ const listState = ref<'idle' | 'loading' | 'ok' | 'failed'>('idle')
 const listStale = ref(false)
 const featuredState = ref<'idle' | 'ok' | 'failed'>('idle')
 const dayLimit = ref(10)
+const introOpen = ref(false)
+const broken = ref(false)
+const tab = ref('journal')
+const tabs = [{label:'手账',value:'journal'},{label:'游玩历程',value:'history'}]
 
 let alive = true
 let generation = 0
@@ -135,6 +149,11 @@ const platformName = computed(() => (game.value ? platformLabel(game.value.platf
 const sealed = computed(() => (game.value ? `封盘于 ${sealDateText(game.value.shelfAt)}` : ''))
 const goals = computed(() => (game.value ? doneGoalCount(game.value) : 0))
 const days = computed(() => (game.value ? playedDayCount(game.value) : 0))
+const stats = computed(() => [
+  { label: '游玩天数', value: days.value },
+  { label: '达成目标', value: goals.value },
+  { label: '手账', value: journalTotal.value ?? '—' },
+])
 const earliest = computed(() => {
   if (!game.value) return ''
   const at = earliestPlayedAt(game.value)
@@ -231,8 +250,10 @@ async function refresh() {
   }
   const seq = ++generation
   const started = Date.now()
-  if (phase.value === 'loading' && !game.value) {
-    /* keep the first-load status */
+  const previous = getGame(id)
+  if (previous) {
+    game.value = previous
+    phase.value = previous.onShelf ? 'ready' : 'unsealed'
   }
   const ok = await reloadFromStorage()
   if (!alive || seq !== generation || id !== currentId()) return
@@ -291,14 +312,14 @@ function leaveAfterUnseal() {
 
 function unseal() {
   if (!game.value || stale.value) return
-  const id = game.value.id
+  const { id, version } = game.value
   uni.showModal({
     title: '开封继续玩',
     content: '这款游戏会移出封盘回忆，记录仍会保留',
     success: async (result) => {
       if (!alive || !result.confirm) return
       const seq = ++generation
-      const updated = await setOnShelf(id, false)
+      const updated = await setOnShelf(id, false, version)
       if (!alive) return
       if (!updated) {
         if (seq === generation) uni.showToast({ title: '开封失败', icon: 'none' })
@@ -335,12 +356,16 @@ onUnload(() => {
 .lead { font-size: 32rpx; font-weight: 700; }
 .hint, .warn { margin-top: 12rpx; font-size: 24rpx; line-height: 1.5; }
 .link, .retry { margin-top: 20rpx; font-size: 28rpx; font-weight: 700; }
-.head { display: flex; gap: 20rpx; }
-.cover { width: 144rpx; height: 216rpx; border-radius: 12rpx; flex-shrink: 0; background: rgba(0,0,0,0.04); }
+.album { padding: 30rpx; border-radius: 32rpx; box-shadow: 0 10rpx 34rpx rgba(30,35,40,.05); }
+.head { display: flex; align-items: center; gap: 32rpx; }
+.fallback { display: flex; align-items: center; justify-content: center; font-size: 70rpx; color: white; font-weight: 700; }
+.platform { font-size: 25rpx; font-weight: 600; }
+.cover { width: 170rpx; height: 255rpx; box-shadow: 0 8rpx 18rpx rgba(0,0,0,.14); border-radius: 12rpx; flex-shrink: 0; background: rgba(0,0,0,0.04); }
 .head-copy { flex: 1; min-width: 0; }
-.name { font-size: 36rpx; font-weight: 700; line-height: 1.3; }
+.name { margin: 12rpx 0 18rpx; overflow-wrap: anywhere; font-size: 40rpx; font-weight: 700; line-height: 1.3; }
 .meta { margin-top: 8rpx; font-size: 24rpx; }
-.stats { display: flex; margin-top: 28rpx; border-radius: 20rpx; padding: 20rpx 0; }
+.stats { display: flex; margin-top: 28rpx; border-top: 1px solid rgba(128,128,128,.16); padding-top: 26rpx; }
+.stat + .stat { border-left: 1px solid rgba(128,128,128,.16); }
 .stat { flex: 1; text-align: center; }
 .num { display: block; font-size: 36rpx; font-weight: 700; }
 .label { display: block; margin-top: 6rpx; font-size: 24rpx; }
@@ -349,15 +374,16 @@ onUnload(() => {
 .tag { font-size: 22rpx; }
 .body { margin-top: 8rpx; font-size: 28rpx; line-height: 1.5; }
 .day { margin-top: 24rpx; font-size: 28rpx; font-weight: 700; }
-.primary {
-  display: block;
-  margin-top: 40rpx;
-  height: 88rpx;
-  line-height: 88rpx;
-  text-align: center;
-  border-radius: 20rpx;
-  font-size: 30rpx;
-  font-weight: 700;
-}
-.actions { display: flex; justify-content: space-between; }
+.intro { margin: 20rpx 10rpx 0; }
+.summary-toggle { display: flex; justify-content: space-between; padding: 0; background: transparent; color: inherit; font-size: 30rpx; font-weight: 650; line-height: 80rpx; }
+.summary-toggle::after,.resume::after { border: none; }
+.fold,.genres { font-size: 25rpx; font-weight: 500; }
+.summary { display: block; font-size: 28rpx; line-height: 1.7; overflow-wrap: anywhere; }
+.clipped { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.genres { display: block; margin-top: 16rpx; }
+.tabs { margin: 36rpx 0 24rpx; }
+.memories { padding: 0 8rpx; }
+.actions { display: flex; align-items: center; justify-content: space-between; margin: 36rpx 6rpx 0; padding-top: 26rpx; border-top: 1px solid rgba(128,128,128,.18); }
+.actions .link { margin: 0; padding: 16rpx; }
+.resume { margin: 0; padding: 0 40rpx; border-radius: 48rpx; font-size: 28rpx; font-weight: 650; line-height: 84rpx; }
 </style>

@@ -10,9 +10,17 @@
     "build": "tsc -p tsconfig.json && node scripts/copy-runtime.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start:dist": "node dist/main.js",
+    "auth:prepare": "tsx src/cli.ts auth",
+    "start:test": "tsx src/main.ts --test-account",
+    "auth:cleanup": "tsx src/cli.ts cleanup",
+    "test:auth": "tsx scripts/check-auth.ts",
     "db:init": "tsx src/cli.ts init",
+    "catalog:prepare": "tsx src/cli.ts catalog-prepare",
+    "test:catalog": "tsx scripts/check-catalog.ts",
     "catalog:sync": "tsx src/cli.ts catalog",
-    "journal:prepare": "tsx src/cli.ts journal"
+    "journal:prepare": "tsx src/cli.ts journal",
+    "bench:library": "tsx scripts/bench-library.ts",
+    "test:library": "tsx scripts/check-library.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.6",

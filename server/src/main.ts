@@ -1,3 +1,4 @@
+import { startWorker } from './catalog-jobs'
 import 'reflect-metadata'
 import { randomUUID } from 'crypto'
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, Module } from '@nestjs/common'
@@ -9,7 +10,10 @@ import { ApiError } from './library'
 import * as library from './library'
 import * as plans from './plans'
 import * as journal from './journal'
-import { currentUser } from './actor'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import { actors } from './actor'
+import { LoginController, SessionGuard, logout } from './auth'
+import { profile, editProfile, closeAccount } from './accounts'
 import { loadConfig } from './config'
 import { connectDatabase, pool, stopDatabase } from './database'
 
@@ -31,7 +35,7 @@ class ApiFilter implements ExceptionFilter {
       response.status(error.status).json({ code: error.code, message: error.message, traceId })
       return
     }
-    console.error(error)
+    console.error('请求失败', traceId, (error as {code?: string})?.code || 'unknown')
     response.status(500).json({ code: 'failed', message: '保存失败', traceId })
   }
 }
@@ -54,8 +58,9 @@ class ApiController {
     @Query('q') q?: string,
     @Query('cursor') cursor?: string,
     @Query('pageSize') pageSize?: string,
+    @Query('discover') discover?: string,
   ) {
-    return library.searchCatalog(platform, q, cursor, Number(pageSize))
+    return library.searchCatalog(platform, q, cursor, Number(pageSize), discover === '1')
   }
 
   @Get('catalog/editions/:editionId')
@@ -64,16 +69,21 @@ class ApiController {
   }
 
   @Get('me')
-  async me() {
-    const id = currentUser()
-    const result = await pool.query('SELECT nickname, bio, timezone FROM users WHERE id = $1', [id])
-    const row = result.rows[0]
-    return {
-      id,
-      name: row?.nickname || '我',
-      bio: row?.bio || '',
-      timezone: row?.timezone || 'Asia/Shanghai',
-    }
+  me() { return profile() }
+
+  @Patch('me')
+  edit(@Body() body: { name: string; bio: string; avatarId?: string }) {
+    return editProfile(body)
+  }
+
+  @Post('auth/logout')
+  exit(@Res({ passthrough: true }) res: ServerResponse) { return logout(res) }
+
+  @Delete('me')
+  async close(@Body() body: { confirm?: string }, @Res({ passthrough: true }) res: ServerResponse) {
+    const result = await closeAccount(body?.confirm)
+    await logout(res)
+    return result
   }
 
   @Get('me/games')
@@ -206,25 +216,41 @@ class ApiController {
   async asset(@Param('id') id: string, @Res() res: { setHeader: (name: string, value: string) => void; end: (body: Buffer) => void }) {
     const file = await journal.readAssetFile(id)
     res.setHeader('Content-Type', file.mime)
-    res.setHeader('Cache-Control', 'private, max-age=86400')
+    res.setHeader('X-Content-Type-Options', 'nosniff')
     res.end(file.body)
   }
 }
 
-@Module({ controllers: [ApiController] })
+@Module({ controllers: [ApiController, LoginController] })
 class AppModule {}
 
-async function bootstrap() {
+export async function createApp() {
   const config = loadConfig()
-  await connectDatabase()
   const app = await NestFactory.create(AppModule)
   app.setGlobalPrefix('api/v1')
   if (config.origins === true) app.enableCors({ origin: true })
   else if (config.origins.length) app.enableCors({ origin: config.origins })
+  app.use((_req: IncomingMessage, _res: ServerResponse, next: () => void) => {
+    _res.setHeader('Cache-Control', 'private, no-store')
+    actors.run({ userId: '', session: '', recent: false }, next)
+  })
+  app.useGlobalGuards(new SessionGuard())
   app.useGlobalFilters(new ApiFilter())
+  return app
+}
+
+async function bootstrap() {
+  const config = loadConfig()
+  await connectDatabase()
+  const check = await pool.query("SELECT to_regclass('public.login_sessions') IS NOT NULL AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='users' AND column_name='is_test') AS present")
+  if (!check.rows[0].present) throw new Error('请先在 server 目录运行 npm run auth:prepare')
+  if (!(await pool.query("SELECT to_regclass('public.catalog_revision') AS name")).rows[0].name) throw Error('请先运行 npm run catalog:prepare')
+  const app = await createApp()
   await app.listen(config.port, config.host)
-  console.log(`playerroom api http://${config.host}:${config.port}/api/v1 user ${currentUser()}`)
+  console.log(`playerroom api http://${config.host}:${config.port}/api/v1 auth=${config.local ? config.userId : 'wechat'}`)
+  const stopWorker = startWorker()
   const close = async () => {
+    stopWorker()
     await app.close()
     await stopDatabase()
     process.exit(0)
@@ -233,4 +259,8 @@ async function bootstrap() {
   process.once('SIGTERM', () => { void close() })
 }
 
-bootstrap()
+if (require.main === module) bootstrap().catch(async error => {
+  console.error(error.message)
+  await stopDatabase()
+  process.exitCode = 1
+})

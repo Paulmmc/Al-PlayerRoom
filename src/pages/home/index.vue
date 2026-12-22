@@ -32,7 +32,6 @@
     <template v-else>
       <text v-if="stale" class="stale" :style="{ color: theme.accent }">未能刷新，以下为上次读取的内容</text>
       <text v-if="stale" class="retry" :style="{ color: theme.accent }" @click="refresh">重试</text>
-      <text class="summary-line" :style="{ color: theme.text }">{{ summaryLine }}</text>
     </template>
     <view class="memory-entry pr-press" :style="{ background: theme.cardBg }" @click="openMemory">
       <view class="memory-copy">
@@ -62,7 +61,7 @@
 
     <view class="block">
       <view class="block-head">
-        <text class="block-title" :style="{ color: theme.text }">游戏列表</text>
+        <text class="block-title" :style="{ color: theme.text }">游戏列表<text v-if="ready" class="list-num" :style="{ color: theme.muted }">{{ listedGames.length }}</text></text>
         <view
           ref="viewSegEl"
           class="seg"
@@ -93,6 +92,7 @@
                 v-if="coverOf(game)"
                 class="icon-cover"
                 :src="coverOf(game)"
+              @error="brokenCovers[game.id] = true"
                 mode="aspectFill"
                 @click="goGame(game.id)"
               />
@@ -124,6 +124,7 @@
               v-if="coverOf(game)"
               class="plain-cover pr-press"
               :src="coverOf(game)"
+              @error="brokenCovers[game.id] = true"
               mode="aspectFill"
               @click="goGame(game.id)"
             />
@@ -196,6 +197,7 @@ import {
   listMyGames,
   listMyGamesByPlatform,
   libraryError,
+  libraryLoaded,
   reloadFromStorage,
 } from '../../services/catalog'
 import { appearanceTheme } from '../../services/appearance'
@@ -225,17 +227,13 @@ const listedGames = computed(() => {
   return owned.value.filter((game) => {
     if (shelfFilter.value === 'sealed' && !game.onShelf) return false
     if (shelfFilter.value === 'open' && game.onShelf) return false
-    if (word && !game.title.toLowerCase().includes(word)) return false
+    if (word && ![game.title, game.originalTitle, ...(game.aliases || [])].some(name => name?.toLowerCase().includes(word))) return false
     return true
   })
 })
-const summaryLine = computed(() => {
-  const archived = owned.value.filter((game) => game.onShelf).length
-  return `共 ${owned.value.length} 款 · 已封盘 ${archived} 款`
-})
 const memoryHint = computed(() => {
   const archived = owned.value.filter((game) => game.onShelf).length
-  return archived ? `已收录 ${archived} 款游戏` : '封盘后，在这里回看经历'
+  return ready.value ? `${archived} 款` : ''
 })
 const platformTotal = computed(() => owned.value.length)
 const fabPressed = ref(false)
@@ -283,6 +281,10 @@ function openMemory() {
 
 async function refresh() {
   const seq = ++viewTicket
+  if (libraryLoaded()) {
+    owned.value = gamesInScope()
+    ready.value = true
+  }
   const ok = await reloadFromStorage()
   if (seq !== viewTicket) return
   const current = gamesInScope()
@@ -320,8 +322,9 @@ onShow(() => {
   refresh()
 })
 
+const brokenCovers = ref<Record<string, boolean>>({})
 function coverOf(game: Game) {
-  return gameCover(game)
+  return brokenCovers.value[game.id] ? '' : gameCover(game)
 }
 
 const {
@@ -373,15 +376,17 @@ function goAdd() {
 .stale { display: block; margin: 8rpx 0 8rpx; font-size: 24rpx; line-height: 1.4; }
 .retry { display: block; margin: 0 0 12rpx; font-size: 28rpx; font-weight: 700; }
 .memory-entry {
+  margin-top: 20rpx;
   display: flex;
   align-items: center;
   margin-bottom: 20rpx;
   padding: 20rpx 24rpx;
   border-radius: 20rpx;
 }
-.memory-copy { flex: 1; min-width: 0; }
+.memory-copy { display: flex; align-items: center; justify-content: space-between; flex: 1; min-width: 0; }
 .memory-title { display: block; font-size: 28rpx; font-weight: 700; }
-.memory-sub { display: block; margin-top: 6rpx; font-size: 24rpx; }
+.list-num { margin-left: 14rpx; font-size: 26rpx; font-weight: 500; }
+.memory-sub { display: block; font-size: 24rpx; }
 .memory-arrow { font-size: 36rpx; margin-left: 12rpx; }
 .search {
   width: 100%;

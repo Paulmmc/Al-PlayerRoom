@@ -1,6 +1,14 @@
 {
   "pages": [
     {
+      "path": "pages/auth/index",
+      "style": { "navigationStyle": "custom" }
+    },
+    {
+      "path": "pages/auth/policy",
+      "style": { "navigationBarTitleText": "协议与隐私" }
+    },
+    {
       "path": "pages/dashboard/index",
       "style": {
         "navigationStyle": "custom"

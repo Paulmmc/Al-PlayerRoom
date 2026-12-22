@@ -4,6 +4,7 @@ const serverRoot = path.join(__dirname, '..')
 
 export type RuntimeConfig = {
   production: boolean
+  local: boolean
   host: string
   port: number
   databaseUrl: string | null
@@ -29,7 +30,10 @@ function required(name: string) {
 export function loadConfig(): RuntimeConfig {
   const production = process.env.NODE_ENV === 'production'
   const databaseUrl = process.env.PLAYERROOM_DATABASE_URL?.trim() || null
-  const userRaw = process.env.PLAYERROOM_USER?.trim() || ''
+  const testAccount = process.argv.includes('--test-account')
+  const local = testAccount || process.env.PLAYERROOM_AUTH === 'local'
+  const userId = testAccount ? 'p-me' : process.env.PLAYERROOM_USER?.trim() || 'p-me'
+  if (local && !['p-me', 'p-demo'].includes(userId)) throw new Error('本地模式仅允许测试或演示账号')
   const assetsRaw = process.env.PLAYERROOM_ASSETS?.trim() || ''
   const originsRaw = process.env.PLAYERROOM_ORIGINS?.trim() || ''
 
@@ -39,7 +43,11 @@ export function loadConfig(): RuntimeConfig {
     if (!databaseUrl) throw new Error('正式环境缺少 PLAYERROOM_DATABASE_URL')
     if (!assetsRaw) throw new Error('正式环境缺少 PLAYERROOM_ASSETS')
     if (!path.isAbsolute(assetsRaw)) throw new Error('正式环境的 PLAYERROOM_ASSETS 必须是绝对路径')
-    if (userRaw !== 'p-me') throw new Error('正式环境必须把 PLAYERROOM_USER 设为 p-me')
+    if (local) throw new Error('正式环境禁止使用本地固定身份')
+  }
+
+  if (local && (process.env.PLAYERROOM_HOST?.trim() || '127.0.0.1') !== '127.0.0.1') {
+    throw new Error('本地固定身份仅可监听 127.0.0.1')
   }
 
   const port = Number(process.env.PLAYERROOM_PORT || 3000)
@@ -69,7 +77,8 @@ export function loadConfig(): RuntimeConfig {
           database: 'playerroom',
         },
     assets: assetsRaw || path.join(serverRoot, 'data', 'assets'),
-    userId: userRaw || 'p-me',
+    userId,
+    local,
     origins,
   }
 }

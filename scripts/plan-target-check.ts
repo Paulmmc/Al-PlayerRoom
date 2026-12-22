@@ -1,41 +1,28 @@
-import { addPlayPlan, addPlayPlans, listMyGames, reloadFromStorage, reschedulePlayPlan, resetLibrary, togglePlayPlan, updatePlayPlan } from '../src/services/catalog'
+import assert from 'node:assert/strict'
 import { normalizeTarget } from '../src/services/normalize'
 
-const failures: string[] = []
-function check(name: string, ok: boolean) {
-  if (!ok) failures.push(name)
+export async function checkTargets() {
+  const { addPlan, addPlanRange, patchPlan } = await import('../server/src/plans')
+  assert.equal(normalizeTarget('  探索  '), '探索')
+  assert.equal(normalizeTarget(' \n '), '')
+  assert.equal(normalizeTarget(' 探索\n弓箭 '), '探索\n弓箭')
+  assert.equal(Array.from(normalizeTarget('🙂'.repeat(81))).length, 80)
+  assert.equal(normalizeTarget(12), '')
+  const mid = Date.parse('2026-11-29T00:00:00+08:00')
+  const id = 'ug3'
+  await addPlan(id, mid, { tasks: ['挑战灵魂大师'] })
+  const batch = await addPlanRange(id, mid - 86400000, mid + 86400000, undefined, ['探索泪水之城'])
+  assert.equal(batch.added, 2)
+  assert.equal(batch.skipped, 1)
+  const kept = batch.game.plans.find(p => p.at === mid)!
+  const added = batch.game.plans.find(p => p.at === mid - 86400000)!
+  assert.equal(kept.tasks[0].text, '挑战灵魂大师')
+  assert.equal(added.tasks[0].text, '探索泪水之城')
+  const cleared = await patchPlan(added.id, { tasks: [], version: added.version })
+  assert.equal(cleared.plans.find(p => p.id === added.id)?.tasks.length, 0)
+  const moved = await patchPlan(kept.id, { at: mid + 864000000, version: kept.version })
+  const plan = moved.plans.find(p => p.id === kept.id)!
+  assert.equal(plan.tasks[0].text, '挑战灵魂大师')
+  const played = await patchPlan(plan.id, { played: true, version: plan.version })
+  assert.equal(played.plans.find(p => p.id === kept.id)?.tasks[0].done, true)
 }
-
-check('trim', normalizeTarget('  探索  ') === '探索')
-check('blank', normalizeTarget(' \n ') === '')
-check('newline', normalizeTarget(' 探索\n弓箭 ') === '探索\n弓箭')
-check('emoji', Array.from(normalizeTarget('🙂'.repeat(81))).length === 80)
-check('bad', normalizeTarget(12) === '')
-
-resetLibrary()
-const game = listMyGames()[0]
-const start = new Date(2026, 10, 28).getTime()
-const mid = new Date(2026, 10, 29).getTime()
-const end = new Date(2026, 10, 30).getTime()
-check('seed day', typeof addPlayPlan(game.id, mid, '挑战灵魂大师') === 'object')
-const batch = addPlayPlans(game.id, start, end, '探索泪水之城')
-check('batch', batch.status === 'saved' && batch.added === 2 && batch.skipped === 1)
-reloadFromStorage()
-const plans = listMyGames().find((item) => item.id === game.id)!.plans!
-const kept = plans.find((plan) => plan.at === mid)!
-const added = plans.find((plan) => plan.at === start)!
-check('kept target', kept.target === '挑战灵魂大师')
-check('new target', added.target === '探索泪水之城' && added.played === false)
-const edited = updatePlayPlan(game.id, added.id, { target: '' })
-check('clear', typeof edited === 'object' && edited.plans?.find((plan) => plan.id === added.id)?.target === '')
-check('other stays', listMyGames().find((item) => item.id === game.id)!.plans!.find((plan) => plan.at === mid)!.target === '挑战灵魂大师')
-const moved = reschedulePlayPlan(game.id, kept.id, new Date(2034, 0, 2).getTime())
-check('move keeps', typeof moved === 'object' && moved.plans?.find((plan) => plan.id === kept.id)?.target === '挑战灵魂大师')
-const toggled = togglePlayPlan(game.id, kept.id)
-check('toggle keeps', typeof toggled === 'object' && toggled.plans?.find((plan) => plan.id === kept.id)?.target === '挑战灵魂大师')
-
-if (failures.length) {
-  console.error(failures.join('\n'))
-  process.exit(1)
-}
-console.log('plan target checks passed')

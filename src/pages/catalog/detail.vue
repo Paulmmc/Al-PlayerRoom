@@ -7,30 +7,35 @@
       <button class="retry" @click="leave">返回</button>
     </view>
     <template v-else-if="edition">
-      <view class="hero">
-        <view class="hero-ratio">
-          <image v-if="edition.coverImage && !broken" class="cover" :src="edition.coverImage" mode="aspectFit" @error="broken = true" />
-          <view v-else class="cover fallback" :style="{ background: edition.coverColor }">
-            <text>{{ edition.title.slice(0, 1) }}</text>
+      <view class="overview" :style="{ background: theme.cardBg }">
+        <view class="hero">
+          <view class="hero-ratio">
+            <image v-if="edition.coverImage && !broken" class="cover" :src="edition.coverImage" mode="aspectFit" @error="broken = true" />
+            <view v-else class="cover fallback" :style="{ background: edition.coverColor }">
+              <text>{{ edition.title.slice(0, 1) }}</text>
+            </view>
           </view>
         </view>
+        <view class="copy">
+          <text class="title">{{ edition.title }}</text>
+          <text class="meta">{{ labels[edition.platform] }}</text>
+          <text class="tags">{{ edition.tags.join(' · ') }}</text>
+        </view>
       </view>
-      <text class="title">{{ edition.title }}</text>
-      <text class="meta">{{ labels[edition.platform] }}</text>
-      <text class="tags">{{ edition.tags.join(' · ') }}</text>
-      <text class="label">游戏介绍</text>
       <text class="summary">{{ edition.summary.trim() || '暂无介绍' }}</text>
+      <EditionFacts :item="edition" />
       <view class="spacer" />
-      <view class="bar dock">
+      <view class="bar dock" :style="{ background: theme.pageBg }">
         <button v-if="edition.status === 'archived' && !edition.owned" class="action" disabled>该版本暂不可加入</button>
         <button v-else-if="edition.owned" class="action" :class="{ 'pr-pop': joined }" @click="openMine">✓ 查看我的游戏</button>
-        <button v-else class="action" :disabled="joining" @click="join">{{ joining ? '加入中' : '加入我的游戏库' }}</button>
+        <button v-else class="action" :style="{ background: theme.tabActiveBg, color: theme.tabActiveText }" :disabled="joining" @click="join">{{ joining ? '加入中' : '加入我的游戏库' }}</button>
       </view>
     </template>
   </view>
 </template>
 
 <script setup lang="ts">
+import EditionFacts from '../../components/EditionFacts.vue'
 import { useCue } from '../../composables/useMotion'
 const { cue: joined, play: joinedNow } = useCue()
 import { computed, ref } from 'vue'
@@ -127,7 +132,9 @@ function leave() {
 
 <style scoped>
 .page { min-height: 100vh; padding: 28rpx 28rpx 160rpx; box-sizing: border-box; }
-.hero { width: 400rpx; max-width: 100%; margin: 0 auto; }
+.overview { display: flex; align-items: center; gap: 30rpx; padding: 28rpx; border-radius: 28rpx; }
+.copy { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.hero { width: 204rpx; }
 .hero-ratio {
   position: relative;
   width: 100%;
@@ -138,16 +145,15 @@ function leave() {
   background: rgba(0,0,0,.12);
 }
 .cover, .fallback { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
-.fallback { display: flex; align-items: center; justify-content: center; font-size: 64rpx; }
-.title { display: block; margin-top: 24rpx; font-size: 40rpx; font-weight: 700; line-height: 1.35; }
-.meta, .tags, .label, .summary, .hint { display: block; }
+.fallback { display: flex; align-items: center; justify-content: center; font-size: 64rpx; color: white; font-weight: 700; }
+.title { display: block; font-size: 40rpx; font-weight: 700; line-height: 1.35; }
+.meta, .tags, .summary, .hint { display: block; }
 .meta, .tags { margin-top: 10rpx; opacity: .72; font-size: 26rpx; }
-.label { margin-top: 28rpx; font-size: 28rpx; font-weight: 650; }
-.summary { margin-top: 12rpx; font-size: 28rpx; line-height: 1.6; white-space: pre-line; }
+.summary { margin: 32rpx 6rpx; font-size: 28rpx; line-height: 1.85; white-space: pre-line; }
 .bar.dock {
   position: fixed; left: 0; right: 0; bottom: 0; padding: 16rpx 28rpx calc(16rpx + env(safe-area-inset-bottom));
   background: inherit;
 }
-.action { width: 100%; }
+.action { width: 100%; border-radius: 48rpx; font-weight: 600; }
 .hint { text-align: center; margin-top: 80rpx; }
 </style>

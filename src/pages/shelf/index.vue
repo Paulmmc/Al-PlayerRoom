@@ -1,6 +1,6 @@
 <template>
   <view class="screen" :style="screenStyle">
-    <SubNav title="封盘回忆" />
+    <SubNav title="封盘库" />
     <view class="page">
       <SlidePick
         :options="platformOptions"
@@ -18,11 +18,6 @@
       <template v-else>
         <text v-if="stale" class="stale" :style="{ color: theme.accent }">未能刷新，以下为上次读取的内容</text>
         <text v-if="stale" class="retry" :style="{ color: theme.accent }" @click="refresh">重试</text>
-        <view class="head">
-          <text class="collect" :style="{ color: theme.text }">走过的游戏</text>
-          <text class="total" :style="{ color: theme.muted }">已收录 {{ games.length }} 款</text>
-          <text class="hint" :style="{ color: theme.muted }">按最近封盘年份整理</text>
-        </view>
         <view v-if="groups.length">
           <view v-for="group in groups" :key="group.key" class="year-block">
             <view class="year">
@@ -41,13 +36,10 @@
                     lazy-load
                     @error="markFailed(game.id)"
                   />
-                  <view v-else class="missing">
-                    <text :style="{ color: theme.muted }">封面暂不可用</text>
-                  </view>
+                  <view v-else class="missing" :style="{ background: game.coverColor }">{{ game.title.slice(0, 1) }}</view>
                 </view>
                 <text class="title" :style="{ color: theme.text }">{{ game.title }}</text>
-                <text v-if="scope === 'all'" class="goals" :style="{ color: theme.muted }">{{ platformLabel(game.platform) }}</text>
-                <text class="goals" :style="{ color: theme.muted }">{{ storyLine(game) }}</text>
+                <text class="goals" :style="{ color: theme.muted }">{{ scope === 'all' ? platformLabel(game.platform) + ' · ' : '' }}{{ storyLine(game) }}</text>
                 <text
                   v-if="countPhase(game.id) === 'failed'"
                   class="retry card-retry"
@@ -85,6 +77,7 @@ import {
   listSealedGames,
   listShelfGames,
   platformLabel,
+  libraryLoaded,
   reloadFromStorage,
 } from '../../services/catalog'
 import { setLibraryPlatform } from '../../services/library-theme'
@@ -132,6 +125,13 @@ function countPhase(id: string) {
 
 function storyLine(game: Game) {
   const slot = counts.value[game.id]
+  if (slot?.phase === 'ok' && slot.value != null) {
+    const days = playedDayCount(game)
+    if (days) return '游玩 ' + days + ' 天'
+    if (slot.value) return slot.value + ' 条手账'
+    if (doneGoalCount(game)) return doneGoalCount(game) + ' 项目标'
+    return '暂无记录'
+  }
   return albumStoryLine(playedDayCount(game), slot?.value ?? null, doneGoalCount(game), slot?.phase ?? 'loading')
 }
 
@@ -169,13 +169,21 @@ function markFailed(id: string) {
   failed.value = { ...failed.value, [id]: true }
 }
 
+function cachedShelf() {
+  return scope.value === 'all' ? listSealedGames() : listShelfGames(scope.value)
+}
+
 function loadShelf() {
-  games.value = scope.value === 'all' ? listSealedGames() : listShelfGames(scope.value)
+  games.value = cachedShelf()
   for (const id of games.value.map((game) => game.id)) requestCount(id)
 }
 
 async function refresh() {
   const mine = ++ticket
+  if (libraryLoaded()) {
+    ready.value = true
+    games.value = cachedShelf()
+  }
   const ok = await reloadFromStorage()
   if (mine !== ticket) return
   if (ok) {
@@ -186,6 +194,9 @@ async function refresh() {
     return
   }
   if (ready.value) {
+    for (const game of games.value) {
+      if (!counts.value[game.id]) requestCount(game.id)
+    }
     stale.value = true
     return
   }
@@ -238,10 +249,6 @@ onShow(() => {
 .card-retry { text-align: left; margin-top: 8rpx; }
 .empty { font-size: 32rpx; font-weight: 700; }
 .hint { margin-top: 12rpx; font-size: 24rpx; line-height: 1.4; }
-.head { margin-top: 32rpx; }
-.collect { display: block; font-size: 40rpx; font-weight: 700; }
-.total { display: block; margin-top: 8rpx; font-size: 26rpx; }
-.head .hint { text-align: left; }
 .year-block { margin-top: 40rpx; }
 .year { display: flex; align-items: center; }
 .year-title { flex-shrink: 0; font-size: 36rpx; font-weight: 700; }
@@ -249,7 +256,7 @@ onShow(() => {
 .year-count { flex-shrink: 0; font-size: 24rpx; }
 .cards {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 28rpx 24rpx;
   margin-top: 20rpx;
 }
@@ -257,7 +264,7 @@ onShow(() => {
   position: relative;
   width: 100%;
   height: 0;
-  padding-bottom: 150%;
+  padding-bottom: 145%;
   border-radius: 12rpx;
   overflow: hidden;
 }
@@ -274,14 +281,15 @@ onShow(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 22rpx;
+  color: white;
+  font-size: 50rpx;
   text-align: center;
   padding: 12rpx;
   box-sizing: border-box;
 }
 .title {
   display: -webkit-box;
-  height: 70rpx;
+  max-height: 70rpx;
   margin-top: 12rpx;
   overflow: hidden;
   font-size: 28rpx;
@@ -291,6 +299,7 @@ onShow(() => {
   -webkit-line-clamp: 2;
 }
 .goals {
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   display: block;
   margin-top: 4rpx;
   font-size: 24rpx;

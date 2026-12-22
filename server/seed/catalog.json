@@ -1,1 +1,1326 @@
-[{"id":"db-sw-01","title":"哈迪斯","summary":"地狱王子一次次冲出冥界的动作 roguelike。","tags":["动作","Roguelike"],"platform":"switch","coverImage":"/static/games/db-sw-01/cover.jpg","coverColor":"#922B21"},{"id":"db-sw-02","title":"星露谷物语","summary":"继承农场、种植养殖，并与小镇居民建立关系。","tags":["模拟","生活"],"platform":"switch","coverImage":"/static/games/db-sw-02/cover.jpg","coverColor":"#1E8449"},{"id":"db-sw-03","title":"空洞骑士","summary":"在地下王国中探索、战斗并揭开失落文明。","tags":["动作","类银河战士"],"platform":"switch","coverImage":"/static/games/db-sw-03/cover.jpg","coverColor":"#1C2833"},{"id":"db-sw-04","title":"蔚蓝","summary":"在山中攀爬、冲刺，挑战精密平台关卡。","tags":["平台","独立"],"platform":"switch","coverImage":"/static/games/db-sw-04/cover.jpg","coverColor":"#5DADE2"},{"id":"db-sw-05","title":"死亡细胞","summary":"在不断变化的城堡中战斗的动作 roguelike。","tags":["动作","Roguelike"],"platform":"switch","coverImage":"/static/games/db-sw-05/cover.jpg","coverColor":"#196F3D"},{"id":"db-sw-06","title":"茶杯头","summary":"手绘1930年代卡通风格的横版射击。","tags":["射击","动作"],"platform":"switch","coverImage":"/static/games/db-sw-06/cover.jpg","coverColor":"#C0392B"},{"id":"db-sw-07","title":"奥日与黑暗森林","summary":"精灵奥日在森林中冒险的动作平台游戏。","tags":["平台","冒险"],"platform":"switch","coverImage":"/static/games/db-sw-07/cover.jpg","coverColor":"#1A5276"},{"id":"db-sw-08","title":"传送门2","summary":"用传送门枪解开实验室谜题，含合作战役。","tags":["解谜","第一人称"],"platform":"switch","coverImage":"/static/games/db-sw-08/cover.jpg","coverColor":"#D35400"},{"id":"db-sw-09","title":"只狼：影逝二度","summary":"以弹反为核心的忍者生存动作游戏。","tags":["动作","挑战"],"platform":"switch","coverImage":"/static/games/db-sw-09/cover.jpg","coverColor":"#7B241C"},{"id":"db-sw-10","title":"泰拉瑞亚","summary":"挖掘、建造与战斗的 2D 沙盒冒险。","tags":["沙盒","冒险"],"platform":"switch","coverImage":"/static/games/db-sw-10/cover.jpg","coverColor":"#1ABC9C"},{"id":"db-ps-01","title":"艾尔登法环","summary":"交界地开放世界魂系冒险，自由探索与高压战斗。","tags":["动作","RPG"],"platform":"ps5","coverImage":"/static/games/db-ps-01/cover.jpg","coverColor":"#6B4A1B"},{"id":"db-ps-02","title":"战神","summary":"奎托斯带着阿特柔斯穿越北欧神话世界。","tags":["动作","叙事"],"platform":"ps5","coverImage":"/static/games/db-ps-02/cover.jpg","coverColor":"#1B4F72"},{"id":"db-ps-03","title":"对马岛之魂","summary":"武士境井仁在对马岛抵抗入侵。","tags":["动作","开放世界"],"platform":"ps5","coverImage":"/static/games/db-ps-03/cover.jpg","coverColor":"#7B241C"},{"id":"db-ps-04","title":"地平线 零之曙光","summary":"埃洛伊在机器野兽横行的大地上寻找身世。","tags":["动作","开放世界"],"platform":"ps5","coverImage":"/static/games/db-ps-04/cover.jpg","coverColor":"#1A5276"},{"id":"db-ps-05","title":"漫威蜘蛛侠","summary":"彼得在纽约摆荡、战斗并处理城市危机。","tags":["动作","开放世界"],"platform":"ps5","coverImage":"/static/games/db-ps-05/cover.jpg","coverColor":"#922B21"},{"id":"db-ps-06","title":"最终幻想7 重制版","summary":"克劳德与雪崩组织在米德加展开的动作 RPG。","tags":["RPG","动作"],"platform":"ps5","coverImage":"/static/games/db-ps-06/cover.jpg","coverColor":"#1A5276"},{"id":"db-ps-07","title":"死亡搁浅","summary":"山姆在破碎的美国运送货物，重建连接。","tags":["动作","冒险"],"platform":"ps5","coverImage":"/static/games/db-ps-07/cover.jpg","coverColor":"#2C3E50"},{"id":"db-ps-08","title":"往日不再","summary":"迪肯骑摩托车穿越末日俄勒冈。","tags":["动作","开放世界"],"platform":"ps5","coverImage":"/static/games/db-ps-08/cover.jpg","coverColor":"#6E2C00"},{"id":"db-ps-09","title":"黑神话：悟空","summary":"以孙悟空为原型的动作角色扮演游戏。","tags":["动作","神话"],"platform":"ps5","coverImage":"/static/games/db-ps-09/cover.jpg","coverColor":"#6B4A1B"},{"id":"db-ps-10","title":"博德之门3","summary":"基于龙与地下城的回合制角色扮演。","tags":["RPG","回合制"],"platform":"ps5","coverImage":"/static/games/db-ps-10/cover.jpg","coverColor":"#6C3483"},{"id":"db-st-01","title":"博德之门3","summary":"基于龙与地下城的回合制角色扮演。","tags":["RPG","回合制"],"platform":"steam","coverImage":"/static/games/db-st-01/capsule.jpg","coverColor":"#6C3483"},{"id":"db-st-02","title":"巫师3：狂猎","summary":"杰洛特在开放世界中追猎怪物与寻找养女。","tags":["RPG","开放世界"],"platform":"steam","coverImage":"/static/games/db-st-02/capsule.jpg","coverColor":"#1C2833"},{"id":"db-st-03","title":"赛博朋克 2077","summary":"夜之城的开放世界角色扮演与义体改造。","tags":["RPG","开放世界"],"platform":"steam","coverImage":"/static/games/db-st-03/capsule.jpg","coverColor":"#F1C40F"},{"id":"db-st-04","title":"双人成行","summary":"两名性格迥异的角色必须合作通关。","tags":["合作","平台"],"platform":"steam","coverImage":"/static/games/db-st-04/capsule.jpg","coverColor":"#E67E22"},{"id":"db-st-05","title":"传送门2","summary":"用传送门枪解开实验室谜题，含合作战役。","tags":["解谜","第一人称"],"platform":"steam","coverImage":"/static/games/db-st-05/capsule.jpg","coverColor":"#D35400"},{"id":"db-st-06","title":"只狼：影逝二度","summary":"以弹反为核心的忍者生存动作游戏。","tags":["动作","挑战"],"platform":"steam","coverImage":"/static/games/db-st-06/capsule.jpg","coverColor":"#7B241C"},{"id":"db-st-07","title":"泰拉瑞亚","summary":"挖掘、建造与战斗的 2D 沙盒冒险。","tags":["沙盒","冒险"],"platform":"steam","coverImage":"/static/games/db-st-07/capsule.jpg","coverColor":"#1ABC9C"},{"id":"db-st-08","title":"艾尔登法环","summary":"交界地开放世界魂系冒险。","tags":["动作","RPG"],"platform":"steam","coverImage":"/static/games/db-st-08/capsule.jpg","coverColor":"#6B4A1B"},{"id":"db-st-09","title":"哈迪斯","summary":"地狱王子一次次冲出冥界的动作 roguelike。","tags":["动作","Roguelike"],"platform":"steam","coverImage":"/static/games/db-st-09/capsule.jpg","coverColor":"#922B21"},{"id":"db-st-10","title":"星露谷物语","summary":"继承农场、种植养殖，并与小镇居民建立关系。","tags":["模拟","生活"],"platform":"steam","coverImage":"/static/games/db-st-10/capsule.jpg","coverColor":"#1E8449"}]
+[
+  {
+    "id": "db-ps-01",
+    "originalTitle": "Elden Ring",
+    "aliases": [
+      "老头环",
+      "艾尔登之环"
+    ],
+    "summary": "褪色者穿过雾墙来到交界地，可以骑马跨过原野，也能沿断桥下到地下河。你可用盾牌格挡后反击，或保持距离施放法术。遇到难缠的敌人时，不妨换条路探索矿洞，收集锻造材料并试试不同战灰。",
+    "details": {
+      "version": "PS5 版",
+      "region": "美国",
+      "source": "PlayStation",
+      "storeUrl": "https://www.playstation.com/en-us/games/elden-ring/",
+      "developer": "FromSoftware",
+      "mode": "单人、在线多人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "艾尔登法环",
+    "tags": [
+      "动作",
+      "RPG"
+    ],
+    "platform": "ps5",
+    "coverImage": "/static/games/db-ps-01/cover.jpg",
+    "coverColor": "#6B4A1B",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-ps-02",
+    "originalTitle": "God of War",
+    "aliases": [
+      "战神4",
+      "战神 2018"
+    ],
+    "summary": "奎托斯带着儿子阿特柔斯踏上前往山巅的旅途。你可以掷出斧头冻住机关，再徒手迎战近身的敌人，召回斧头时还能击中沿途目标。父子俩需要配合解读符文、跨越障碍，在交谈中逐渐了解彼此。",
+    "details": {
+      "version": "PS4 版 · PS5 向下兼容",
+      "region": "美国",
+      "source": "PlayStation",
+      "storeUrl": "https://www.playstation.com/en-us/games/god-of-war/",
+      "developer": "Santa Monica Studio",
+      "mode": "单人",
+      "coverSource": "待核对版本、尺寸或授权"
+    },
+    "title": "战神",
+    "tags": [
+      "动作",
+      "叙事"
+    ],
+    "platform": "ps5",
+    "coverImage": "",
+    "coverColor": "#1B4F72",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-ps-03",
+    "originalTitle": "Ghost of Tsushima Director's Cut",
+    "aliases": [
+      "对马岛之鬼",
+      "Ghost of Tsushima"
+    ],
+    "summary": "武士境井仁在遭到入侵的对马岛上集结盟友。你可以跟随风向寻找村落，观察营地守卫的路线后潜入，也可以正面发起对峙。战斗中切换架势能打破不同敌人的防御，旅途中的温泉和竹场也值得停留。",
+    "details": {
+      "version": "导演剪辑版",
+      "region": "美国",
+      "source": "PlayStation",
+      "storeUrl": "https://www.playstation.com/en-us/games/ghost-of-tsushima/",
+      "developer": "Sucker Punch Productions",
+      "mode": "单人、在线多人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "对马岛之魂",
+    "tags": [
+      "动作",
+      "开放世界"
+    ],
+    "platform": "ps5",
+    "coverImage": "/static/games/db-ps-03/cover.jpg",
+    "coverColor": "#7B241C",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-ps-04",
+    "originalTitle": "Horizon Zero Dawn Remastered",
+    "aliases": [
+      "地平线零之曙光",
+      "Horizon Zero Dawn"
+    ],
+    "summary": "猎人埃洛伊在机械兽出没的荒野里追查自己的身世。用扫描装置观察巡逻路线，标记燃料罐和可拆卸部件，再布置绊线或选择元素箭。狩猎所得可以制作弹药，古代遗迹中的记录则拼起世界的过去。",
+    "details": {
+      "version": "复刻版",
+      "region": "美国",
+      "source": "PlayStation",
+      "storeUrl": "https://www.playstation.com/en-us/games/horizon-zero-dawn-remastered/",
+      "developer": "Guerrilla / Nixxes Software",
+      "mode": "单人",
+      "coverSource": "待核对版本、尺寸或授权"
+    },
+    "title": "地平线 零之曙光",
+    "tags": [
+      "动作",
+      "开放世界"
+    ],
+    "platform": "ps5",
+    "coverImage": "",
+    "coverColor": "#1A5276",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-ps-05",
+    "originalTitle": "Marvel's Spider-Man Remastered",
+    "aliases": [
+      "蜘蛛侠重制版",
+      "Spider-Man"
+    ],
+    "summary": "扮演彼得·帕克穿梭在纽约楼宇之间，用蛛丝摆荡、借墙奔跑，在落地前改变方向。面对街头犯罪和敌人据点，可以从高处逐个缠住守卫，或在空中衔接连击，用蛛网装置和周围物件控制人群。",
+    "details": {
+      "version": "复刻版",
+      "region": "美国",
+      "source": "PlayStation",
+      "storeUrl": "https://www.playstation.com/en-us/games/marvels-spider-man-remastered/",
+      "developer": "Insomniac Games",
+      "mode": "单人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "漫威蜘蛛侠",
+    "tags": [
+      "动作",
+      "开放世界"
+    ],
+    "platform": "ps5",
+    "coverImage": "/static/games/db-ps-05/cover.jpg",
+    "coverColor": "#922B21",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-ps-06",
+    "originalTitle": "Final Fantasy VII Remake Intergrade",
+    "aliases": [
+      "FF7",
+      "最终幻想VII"
+    ],
+    "summary": "佣兵克劳德跟随雪崩组织进入米德加的魔晄炉。你可以直接操控一名队员闪避和攻击，积累行动量表后放慢节奏下达指令。切换队员、组合魔晶石并针对弱点出招，能让敌人陷入力竭，给全队创造机会。",
+    "details": {
+      "version": "重制版 INTERGRADE",
+      "region": "美国",
+      "source": "PlayStation",
+      "storeUrl": "https://www.playstation.com/en-us/games/final-fantasy-vii-remake-intergrade/",
+      "developer": "Square Enix",
+      "mode": "单人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "最终幻想7 重制版",
+    "tags": [
+      "RPG",
+      "动作"
+    ],
+    "platform": "ps5",
+    "coverImage": "/static/games/db-ps-06/cover.jpg",
+    "coverColor": "#1A5276",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-ps-07",
+    "originalTitle": "Death Stranding Director's Cut",
+    "aliases": [
+      "死亡搁浅导演剪辑版",
+      "死亡擱淺"
+    ],
+    "summary": "配送员山姆背着货物穿越断裂的大陆。出发前要按重量安排背包、带上梯子和攀爬柱，途中观察水深和坡度，随时调整重心。联网后，其他玩家留下的桥梁和道路也会出现在旅途中，你也可以参与维护。",
+    "details": {
+      "version": "导演剪辑版",
+      "region": "美国",
+      "source": "PlayStation",
+      "storeUrl": "https://www.playstation.com/en-us/games/death-stranding-directors-cut/",
+      "developer": "Kojima Productions",
+      "mode": "单人",
+      "coverSource": "待核对版本、尺寸或授权"
+    },
+    "title": "死亡搁浅",
+    "tags": [
+      "动作",
+      "冒险"
+    ],
+    "platform": "ps5",
+    "coverImage": "",
+    "coverColor": "#2C3E50",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-ps-08",
+    "originalTitle": "Days Gone Remastered",
+    "aliases": [
+      "往日不再复刻版",
+      "Days Gone"
+    ],
+    "summary": "摩托车手迪肯在灾变后的俄勒冈荒野中接取营地委托。每次出发都要考虑油量、弹药和返程路线，沿途搜集零件维修车辆。面对成群涌来的感染者，可以预先布置陷阱，利用地形把追兵引入狭窄通道。",
+    "details": {
+      "version": "复刻版",
+      "region": "美国",
+      "source": "PlayStation",
+      "storeUrl": "https://www.playstation.com/en-us/games/days-gone-remastered/",
+      "developer": "Bend Studio",
+      "mode": "单人",
+      "coverSource": "待核对版本、尺寸或授权"
+    },
+    "title": "往日不再",
+    "tags": [
+      "动作",
+      "开放世界"
+    ],
+    "platform": "ps5",
+    "coverImage": "",
+    "coverColor": "#6E2C00",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-ps-09",
+    "originalTitle": "Black Myth: Wukong",
+    "aliases": [
+      "黑猴",
+      "黑神话悟空"
+    ],
+    "summary": "天命人手持长棍走入取材自《西游记》的山林和寺庙。你需要观察妖怪的起手动作，闪避后积累棍势，在合适的距离切换棍法。定身、变身和各类法宝提供不同的应对方式，岔路中还藏着支线与强敌。",
+    "details": {
+      "version": "PS5 版",
+      "region": "美国",
+      "source": "PlayStation",
+      "storeUrl": "https://www.playstation.com/en-us/games/black-myth-wukong/",
+      "developer": "游戏科学",
+      "mode": "单人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "黑神话：悟空",
+    "tags": [
+      "动作",
+      "神话"
+    ],
+    "platform": "ps5",
+    "coverImage": "/static/games/db-ps-09/cover.jpg",
+    "coverColor": "#6B4A1B",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-ps-10",
+    "originalTitle": "Baldur's Gate 3",
+    "aliases": [
+      "BG3",
+      "博德之門3"
+    ],
+    "summary": "你与一群遭遇相似的旅伴结伴，寻找解除体内寄生虫威胁的方法。职业、技能和掷骰结果会打开不同的对话选项。回合制战斗中可以占据高地、推开敌人或点燃地面，队友之间的关系也会随着决定变化。",
+    "details": {
+      "version": "PS5 版",
+      "region": "美国",
+      "source": "PlayStation",
+      "storeUrl": "https://www.playstation.com/en-us/games/baldurs-gate-3/",
+      "developer": "Larian Studios",
+      "mode": "单人、本地多人、在线多人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "博德之门3",
+    "tags": [
+      "RPG",
+      "回合制"
+    ],
+    "platform": "ps5",
+    "coverImage": "/static/games/db-ps-10/cover.jpg",
+    "coverColor": "#6C3483",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-ps-11",
+    "originalTitle": "Astro Bot",
+    "aliases": [
+      "宇宙机器人大冒险",
+      "Astrobot"
+    ],
+    "summary": "小机器人乘着飞行器在星系间寻找失散的同伴。你需要跳过会移动的平台，用脚底喷射器短暂悬停，还能借助不同伙伴的能力冲刺或攀爬。留意场景里的细小动静，往往能发现藏着机器人的秘密通道。",
+    "details": {
+      "version": "PS5 版",
+      "region": "美国",
+      "source": "PlayStation",
+      "storeUrl": "https://www.playstation.com/en-us/games/astro-bot/",
+      "developer": "Team Asobi",
+      "mode": "单人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "宇宙机器人",
+    "tags": [
+      "平台",
+      "家庭"
+    ],
+    "platform": "ps5",
+    "coverImage": "/static/games/db-ps-11/cover.jpg",
+    "coverColor": "#5DADE2",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-ps-13",
+    "originalTitle": "Nioh 2 Remastered",
+    "aliases": [
+      "仁王 2",
+      "Nioh 2"
+    ],
+    "summary": "身怀妖怪之力的主角在战国乱世中接受任务。战斗时切换上中下三种架势，在攻击结束的瞬间发动残心恢复精力。不同武器的技能树和妖怪魂核可以自由搭配，面对强敌时还要把握反击大招的时机。",
+    "details": {
+      "version": "复刻版 · 仁王合集收录",
+      "region": "美国",
+      "source": "PlayStation",
+      "storeUrl": "https://blog.playstation.com/?p=343549",
+      "developer": "Team Ninja",
+      "mode": "单人、在线多人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "仁王2",
+    "tags": [
+      "动作",
+      "RPG"
+    ],
+    "platform": "ps5",
+    "coverImage": "/static/games/db-ps-13/cover.jpg",
+    "coverColor": "#922B21",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-ps-14",
+    "originalTitle": "Like a Dragon: Infinite Wealth",
+    "aliases": [
+      "人中之龙8",
+      "人中之龍8"
+    ],
+    "summary": "春日一番和桐生一马的故事在日本与夏威夷交织。你带领伙伴探索街区、接下居民的委托，并通过转职调整队伍能力。回合制战斗中可以移动到合适的位置，借助路旁物件、击退方向和队友追击打出配合。",
+    "details": {
+      "version": "PS5 版",
+      "region": "美国",
+      "source": "PlayStation",
+      "storeUrl": "https://store.playstation.com/en-us/concept/10004462/",
+      "developer": "如龙工作室",
+      "mode": "单人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "如龙8",
+    "tags": [
+      "回合制",
+      "RPG"
+    ],
+    "platform": "ps5",
+    "coverImage": "/static/games/db-ps-14/cover.jpg",
+    "coverColor": "#1C2833",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-ps-15",
+    "originalTitle": "Gran Turismo 7",
+    "aliases": [
+      "GT7",
+      "GT赛车7"
+    ],
+    "summary": "从一辆入门车开始，完成咖啡馆菜单中的收集任务，逐步解锁赛道和赛事。驾照挑战把刹车、入弯和加速拆成短练习。你可以调整轮胎与悬挂，在计时赛中对照自己的行车轨迹，寻找更稳定的过弯路线。",
+    "details": {
+      "version": "PS5 版",
+      "region": "美国",
+      "source": "PlayStation",
+      "storeUrl": "https://www.playstation.com/en-us/games/gran-turismo-7/",
+      "developer": "Polyphony Digital",
+      "mode": "单人、本地多人、在线多人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "跑车浪漫旅7",
+    "tags": [
+      "竞速",
+      "模拟"
+    ],
+    "platform": "ps5",
+    "coverImage": "/static/games/db-ps-15/cover.jpg",
+    "coverColor": "#B9770E",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-st-01",
+    "originalTitle": "Baldur's Gate 3",
+    "aliases": [
+      "BG3",
+      "博德之門3"
+    ],
+    "summary": "你与一群遭遇相似的旅伴结伴，寻找解除体内寄生虫威胁的方法。职业、技能和掷骰结果会打开不同的对话选项。回合制战斗中可以占据高地、推开敌人或点燃地面，队友之间的关系也会随着决定变化。",
+    "details": {
+      "version": "Steam 版",
+      "region": "国际商店",
+      "source": "Steam",
+      "storeUrl": "https://store.steampowered.com/app/1086940/",
+      "storeId": "1086940",
+      "developer": "Larian Studios",
+      "mode": "单人、本地多人、在线多人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "博德之门3",
+    "tags": [
+      "RPG",
+      "回合制"
+    ],
+    "platform": "steam",
+    "coverImage": "/static/games/db-st-01/capsule.jpg",
+    "coverColor": "#6C3483",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-st-02",
+    "originalTitle": "The Witcher 3: Wild Hunt",
+    "aliases": [
+      "巫师三",
+      "巫師3"
+    ],
+    "summary": "猎魔人杰洛特骑马穿过村庄与沼泽，追寻希里的下落。接到猎魔委托后，先用感官寻找足迹，询问目击者，再根据怪物弱点准备剑油、魔药和法印。调查结果有时会改变你对委托的判断，如何处置由你决定。",
+    "details": {
+      "version": "Steam 版",
+      "region": "国际商店",
+      "source": "Steam",
+      "storeUrl": "https://store.steampowered.com/app/292030/",
+      "storeId": "292030",
+      "developer": "CD Projekt RED",
+      "mode": "单人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "巫师3：狂猎",
+    "tags": [
+      "RPG",
+      "开放世界"
+    ],
+    "platform": "steam",
+    "coverImage": "/static/games/db-st-02/capsule.jpg",
+    "coverColor": "#1C2833",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-st-03",
+    "originalTitle": "Cyberpunk 2077",
+    "aliases": [
+      "赛博朋克2077",
+      "电驭叛客"
+    ],
+    "summary": "雇佣兵 V 在夜之城接下各种委托，寻找摆脱困境的办法。你可以侵入摄像头观察目标，用快速破解干扰守卫，也可以改造义体，直接突破防线。街区里的支线任务会带你认识不同阵营和生活在这里的人。",
+    "details": {
+      "version": "Steam 版",
+      "region": "国际商店",
+      "source": "Steam",
+      "storeUrl": "https://store.steampowered.com/app/1091500/",
+      "storeId": "1091500",
+      "developer": "CD Projekt RED",
+      "mode": "单人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "赛博朋克 2077",
+    "tags": [
+      "RPG",
+      "开放世界"
+    ],
+    "platform": "steam",
+    "coverImage": "/static/games/db-st-03/capsule.jpg",
+    "coverColor": "#F1C40F",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-st-04",
+    "originalTitle": "It Takes Two",
+    "aliases": [
+      "双人同行",
+      "雙人成行"
+    ],
+    "summary": "一对变成玩偶的夫妻必须合作穿越突然变得巨大的家。两位玩家各自掌握不同的工具，一人固定机关，另一人借力越过障碍。每到一处新区域，双方的能力都会变化，需要重新商量动作顺序和跳跃时机。",
+    "details": {
+      "version": "Steam 版",
+      "region": "国际商店",
+      "source": "Steam",
+      "storeUrl": "https://store.steampowered.com/app/1426210/",
+      "storeId": "1426210",
+      "developer": "Hazelight Studios",
+      "mode": "双人合作（本地或在线）",
+      "coverSource": "项目已有封面"
+    },
+    "title": "双人成行",
+    "tags": [
+      "合作",
+      "平台"
+    ],
+    "platform": "steam",
+    "coverImage": "/static/games/db-st-04/capsule.jpg",
+    "coverColor": "#E67E22",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-st-05",
+    "originalTitle": "Portal 2",
+    "aliases": [
+      "传送门 2",
+      "Portal Companion Collection"
+    ],
+    "summary": "在光圈科技的实验室中醒来，你手里的装置能在合适的表面打开两扇相连的门。观察激光、凝胶和按钮的位置，利用坠落时积累的速度飞越障碍。双人战役另有一套需要四扇传送门协作的谜题。",
+    "details": {
+      "version": "Steam 版",
+      "region": "国际商店",
+      "source": "Steam",
+      "storeUrl": "https://store.steampowered.com/app/620/",
+      "storeId": "620",
+      "developer": "Valve",
+      "mode": "单人、本地多人、在线多人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "传送门2",
+    "tags": [
+      "解谜",
+      "第一人称"
+    ],
+    "platform": "steam",
+    "coverImage": "/static/games/db-st-05/capsule.jpg",
+    "coverColor": "#D35400",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-st-06",
+    "originalTitle": "Sekiro: Shadows Die Twice",
+    "aliases": [
+      "只狼",
+      "隻狼"
+    ],
+    "summary": "忍者狼借助钩绳越过屋顶和悬崖，潜入守卫森严的城堡。正面交锋时，连续进攻和精准弹开能压迫对手的架势，抓住破绽即可忍杀。面对突刺、横扫和持盾敌人，还要分别运用识破、跳跃与忍义手工具。",
+    "details": {
+      "version": "年度版",
+      "region": "国际商店",
+      "source": "Steam",
+      "storeUrl": "https://store.steampowered.com/app/814380/",
+      "storeId": "814380",
+      "developer": "FromSoftware",
+      "mode": "单人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "只狼：影逝二度",
+    "tags": [
+      "动作",
+      "挑战"
+    ],
+    "platform": "steam",
+    "coverImage": "/static/games/db-st-06/capsule.jpg",
+    "coverColor": "#7B241C",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-st-07",
+    "originalTitle": "Terraria",
+    "aliases": [
+      "泰拉瑞亞"
+    ],
+    "summary": "从一把镐和一片随机生成的土地开始，白天收集木材搭起住处，夜晚抵御来袭的怪物。向下挖掘会发现地下丛林、宝箱和罕见矿石。用战利品制作新装备，再为下一场首领战修建合适的场地。",
+    "details": {
+      "version": "Steam 版",
+      "region": "国际商店",
+      "source": "Steam",
+      "storeUrl": "https://store.steampowered.com/app/105600/",
+      "storeId": "105600",
+      "developer": "Re-Logic",
+      "mode": "单人、在线多人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "泰拉瑞亚",
+    "tags": [
+      "沙盒",
+      "冒险"
+    ],
+    "platform": "steam",
+    "coverImage": "/static/games/db-st-07/capsule.jpg",
+    "coverColor": "#1ABC9C",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-st-08",
+    "originalTitle": "Elden Ring",
+    "aliases": [
+      "老头环",
+      "艾尔登之环"
+    ],
+    "summary": "褪色者穿过雾墙来到交界地，可以骑马跨过原野，也能沿断桥下到地下河。你可用盾牌格挡后反击，或保持距离施放法术。遇到难缠的敌人时，不妨换条路探索矿洞，收集锻造材料并试试不同战灰。",
+    "details": {
+      "version": "Steam 版",
+      "region": "国际商店",
+      "source": "Steam",
+      "storeUrl": "https://store.steampowered.com/app/1245620/",
+      "storeId": "1245620",
+      "developer": "FromSoftware",
+      "mode": "单人、在线多人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "艾尔登法环",
+    "tags": [
+      "动作",
+      "RPG"
+    ],
+    "platform": "steam",
+    "coverImage": "/static/games/db-st-08/capsule.jpg",
+    "coverColor": "#6B4A1B",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-st-09",
+    "originalTitle": "Hades",
+    "aliases": [
+      "黑帝斯"
+    ],
+    "summary": "冥王的儿子扎格列欧斯决定离开冥界。你要在一间间战斗房间里挑选奥林匹斯诸神的祝福，试出武器与招式的组合。即使倒下，回到家中也能听见新对话，弄清家人和朋友各自的打算。",
+    "details": {
+      "version": "Steam 版",
+      "region": "国际商店",
+      "source": "Steam",
+      "storeUrl": "https://store.steampowered.com/app/1145360/",
+      "storeId": "1145360",
+      "developer": "Supergiant Games",
+      "mode": "单人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "哈迪斯",
+    "tags": [
+      "动作",
+      "Roguelike"
+    ],
+    "platform": "steam",
+    "coverImage": "/static/games/db-st-09/capsule.jpg",
+    "coverColor": "#922B21",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-st-10",
+    "originalTitle": "Stardew Valley",
+    "aliases": [
+      "星露谷"
+    ],
+    "summary": "带着旧工具和几枚硬币，你搬进了祖父留下的农场。看好季节和天气，在有限的体力里安排浇水、钓鱼和下矿。赶在节日之前认识镇上的邻居，或把心思全花在温室布局和果酒生意上。",
+    "details": {
+      "version": "Steam 版",
+      "region": "国际商店",
+      "source": "Steam",
+      "storeUrl": "https://store.steampowered.com/app/413150/",
+      "storeId": "413150",
+      "developer": "ConcernedApe",
+      "mode": "单人、本地多人、在线多人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "星露谷物语",
+    "tags": [
+      "模拟",
+      "生活"
+    ],
+    "platform": "steam",
+    "coverImage": "/static/games/db-st-10/capsule.jpg",
+    "coverColor": "#1E8449",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-st-13",
+    "originalTitle": "Slay the Spire",
+    "aliases": [
+      "杀戮尖塔一代",
+      "爬塔"
+    ],
+    "summary": "选择一名角色从塔底出发，在地图上安排战斗、商店和休息的顺序。敌人会提前显示下一步意图，你要用有限的能量分配攻击与防御。每场胜利后可以选牌或跳过奖励，让牌组与沿途获得的遗物互相配合。",
+    "details": {
+      "version": "Steam 版",
+      "region": "国际商店",
+      "source": "Steam",
+      "storeUrl": "https://store.steampowered.com/app/646570/",
+      "storeId": "646570",
+      "developer": "Mega Crit",
+      "mode": "单人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "杀戮尖塔",
+    "tags": [
+      "卡牌",
+      "Roguelike"
+    ],
+    "platform": "steam",
+    "coverImage": "/static/games/db-st-13/capsule.jpg",
+    "coverColor": "#5B2C6F",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-st-15",
+    "originalTitle": "Don't Starve Together",
+    "aliases": [
+      "饥荒联机",
+      "DST"
+    ],
+    "summary": "和同伴在陌生荒野醒来，白天采集树枝、石头和食物，入夜前生起营火。有人负责探路寻找资源，有人留在营地烹饪和制作工具。季节变化会带来新的温度与食物问题，提前储备物资才能应对突发状况。",
+    "details": {
+      "version": "Steam 版",
+      "region": "国际商店",
+      "source": "Steam",
+      "storeUrl": "https://store.steampowered.com/app/322330/",
+      "storeId": "322330",
+      "developer": "Klei Entertainment",
+      "mode": "在线多人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "饥荒联机版",
+    "tags": [
+      "生存",
+      "合作"
+    ],
+    "platform": "steam",
+    "coverImage": "/static/games/db-st-15/capsule.jpg",
+    "coverColor": "#784212",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-st-16",
+    "originalTitle": "Celeste",
+    "aliases": [
+      "塞莱斯特"
+    ],
+    "summary": "陪玛德琳攀上塞莱斯特山。每个房间都是一道由落脚点、尖刺和机关组成的短题，你要看准冲刺方向，还要给攀墙留出体力。失足后几乎立刻就能再试，沿路的草莓则留给想多冒一点险的人。",
+    "details": {
+      "version": "Steam 版",
+      "region": "国际商店",
+      "source": "Steam",
+      "storeUrl": "https://store.steampowered.com/app/504230/",
+      "storeId": "504230",
+      "developer": "Maddy Makes Games",
+      "mode": "单人",
+      "coverSource": "待核对版本、尺寸或授权"
+    },
+    "title": "蔚蓝",
+    "tags": [
+      "平台",
+      "独立"
+    ],
+    "platform": "steam",
+    "coverImage": "",
+    "coverColor": "#5DADE2",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-sw-01",
+    "originalTitle": "Hades",
+    "aliases": [
+      "黑帝斯"
+    ],
+    "summary": "冥王的儿子扎格列欧斯决定离开冥界。你要在一间间战斗房间里挑选奥林匹斯诸神的祝福，试出武器与招式的组合。即使倒下，回到家中也能听见新对话，弄清家人和朋友各自的打算。",
+    "details": {
+      "version": "Switch 版",
+      "region": "美国",
+      "source": "Nintendo",
+      "storeUrl": "https://www.nintendo.com/us/store/products/hades-switch/",
+      "developer": "Supergiant Games",
+      "mode": "单人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "哈迪斯",
+    "tags": [
+      "动作",
+      "Roguelike"
+    ],
+    "platform": "switch",
+    "coverImage": "/static/games/db-sw-01/cover.jpg",
+    "coverColor": "#922B21",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-sw-02",
+    "originalTitle": "Stardew Valley",
+    "aliases": [
+      "星露谷"
+    ],
+    "summary": "带着旧工具和几枚硬币，你搬进了祖父留下的农场。看好季节和天气，在有限的体力里安排浇水、钓鱼和下矿。赶在节日之前认识镇上的邻居，或把心思全花在温室布局和果酒生意上。",
+    "details": {
+      "version": "Switch 版",
+      "region": "美国",
+      "source": "Nintendo",
+      "storeUrl": "https://www.nintendo.com/us/store/products/stardew-valley-switch/",
+      "developer": "ConcernedApe",
+      "mode": "单人、本地多人、在线多人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "星露谷物语",
+    "tags": [
+      "模拟",
+      "生活"
+    ],
+    "platform": "switch",
+    "coverImage": "/static/games/db-sw-02/cover.jpg",
+    "coverColor": "#1E8449",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-sw-03",
+    "originalTitle": "Hollow Knight",
+    "aliases": [
+      "窟窿骑士"
+    ],
+    "summary": "握着一柄骨钉，沿着被遗忘的井口进入圣巢。顺着地图师的哼唱寻找地图，在长椅上调换护符，再向地底深处走去。学会冲刺和蹬墙后，曾经够不着的平台也许正通向另一个城区。",
+    "details": {
+      "version": "Switch 版",
+      "region": "美国",
+      "source": "Nintendo",
+      "storeUrl": "https://www.nintendo.com/us/store/products/hollow-knight-switch/",
+      "developer": "Team Cherry",
+      "mode": "单人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "空洞骑士",
+    "tags": [
+      "动作",
+      "类银河战士"
+    ],
+    "platform": "switch",
+    "coverImage": "/static/games/db-sw-03/cover.jpg",
+    "coverColor": "#1C2833",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-sw-04",
+    "originalTitle": "Celeste",
+    "aliases": [
+      "塞莱斯特"
+    ],
+    "summary": "陪玛德琳攀上塞莱斯特山。每个房间都是一道由落脚点、尖刺和机关组成的短题，你要看准冲刺方向，还要给攀墙留出体力。失足后几乎立刻就能再试，沿路的草莓则留给想多冒一点险的人。",
+    "details": {
+      "version": "Switch 版",
+      "region": "美国",
+      "source": "Nintendo",
+      "storeUrl": "https://www.nintendo.com/us/store/products/celeste-switch/",
+      "developer": "Maddy Makes Games",
+      "mode": "单人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "蔚蓝",
+    "tags": [
+      "平台",
+      "独立"
+    ],
+    "platform": "switch",
+    "coverImage": "/static/games/db-sw-04/cover.jpg",
+    "coverColor": "#5DADE2",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-sw-05",
+    "originalTitle": "Dead Cells",
+    "aliases": [
+      "重生细胞"
+    ],
+    "summary": "操控能附身的细胞穿过一座不断变化的岛屿。翻滚躲开攻击，在两把武器和两种技能间寻找配合，再决定下一站走哪条岔路。倒下会丢掉本轮装备，交给收藏家的细胞却能逐渐扩充武器库。",
+    "details": {
+      "version": "Switch 版",
+      "region": "美国",
+      "source": "Nintendo",
+      "storeUrl": "https://www.nintendo.com/us/store/products/dead-cells-switch/",
+      "developer": "Motion Twin",
+      "mode": "单人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "死亡细胞",
+    "tags": [
+      "动作",
+      "Roguelike"
+    ],
+    "platform": "switch",
+    "coverImage": "/static/games/db-sw-05/cover.jpg",
+    "coverColor": "#196F3D",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-sw-06",
+    "originalTitle": "Cuphead",
+    "aliases": [
+      "茶杯头大冒险"
+    ],
+    "summary": "茶杯头和马克杯人为偿还赌债踏上小岛。面对一场接一场的首领战，要从手绘动作里读出下一波攻击，在密集弹幕间跳跃、射击和冲刺。拍击粉色物体能积攒能量，也能在合作时救回同伴。",
+    "details": {
+      "version": "Switch 版",
+      "region": "美国",
+      "source": "Nintendo",
+      "storeUrl": "https://www.nintendo.com/us/store/products/cuphead-switch/",
+      "developer": "Studio MDHR",
+      "mode": "单人、本地多人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "茶杯头",
+    "tags": [
+      "射击",
+      "动作"
+    ],
+    "platform": "switch",
+    "coverImage": "/static/games/db-sw-06/cover.jpg",
+    "coverColor": "#C0392B",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-sw-07",
+    "originalTitle": "Ori and the Blind Forest: Definitive Edition",
+    "aliases": [
+      "精灵与森林"
+    ],
+    "summary": "小精灵奥日在逐渐衰败的尼博尔森林醒来。你要寻找让森林恢复生机的方法，在彼此连通的区域间攀爬跳跃。学会借敌人的弹丸反弹后，危险也能成为踏板，让你飞到先前去不了的地方。",
+    "details": {
+      "version": "决定版",
+      "region": "美国",
+      "source": "Nintendo",
+      "storeUrl": "https://www.nintendo.com/us/store/products/ori-and-the-blind-forest-definitive-edition-switch/",
+      "developer": "Moon Studios",
+      "mode": "单人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "奥日与黑暗森林",
+    "tags": [
+      "平台",
+      "冒险"
+    ],
+    "platform": "switch",
+    "coverImage": "/static/games/db-sw-07/cover.jpg",
+    "coverColor": "#1A5276",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-sw-08",
+    "originalTitle": "Portal 2",
+    "aliases": [
+      "传送门 2",
+      "Portal Companion Collection"
+    ],
+    "summary": "在光圈科技的实验室中醒来，你手里的装置能在合适的表面打开两扇相连的门。观察激光、凝胶和按钮的位置，利用坠落时积累的速度飞越障碍。双人战役另有一套需要四扇传送门协作的谜题。",
+    "details": {
+      "version": "收录于 Portal Companion Collection",
+      "region": "美国",
+      "source": "Nintendo",
+      "storeUrl": "https://www.nintendo.com/us/store/products/portal-companion-collection-switch/",
+      "developer": "Valve",
+      "mode": "单人、本地多人、在线多人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "传送门2",
+    "tags": [
+      "解谜",
+      "第一人称"
+    ],
+    "platform": "switch",
+    "coverImage": "/static/games/db-sw-08/cover.jpg",
+    "coverColor": "#D35400",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-sw-09",
+    "platform": "switch",
+    "title": "只狼：影逝二度",
+    "status": "archived",
+    "reviewedAt": "2026-12-20",
+    "manual": true,
+    "details": {
+      "source": "Activision",
+      "storeUrl": "https://www.sekirothegame.com/buy/",
+      "version": "历史记录 · 未核实 Switch 发行"
+    }
+  },
+  {
+    "id": "db-sw-10",
+    "originalTitle": "Terraria",
+    "aliases": [
+      "泰拉瑞亞"
+    ],
+    "summary": "从一把镐和一片随机生成的土地开始，白天收集木材搭起住处，夜晚抵御来袭的怪物。向下挖掘会发现地下丛林、宝箱和罕见矿石。用战利品制作新装备，再为下一场首领战修建合适的场地。",
+    "details": {
+      "version": "Switch 版",
+      "region": "美国",
+      "source": "Nintendo",
+      "storeUrl": "https://www.nintendo.com/us/store/products/terraria-switch/",
+      "developer": "Re-Logic",
+      "mode": "单人、本地多人、在线多人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "泰拉瑞亚",
+    "tags": [
+      "沙盒",
+      "冒险"
+    ],
+    "platform": "switch",
+    "coverImage": "/static/games/db-sw-10/cover.jpg",
+    "coverColor": "#1ABC9C",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-sw-11",
+    "originalTitle": "Super Mario Bros. Wonder",
+    "aliases": [
+      "超级马里奥兄弟 惊奇",
+      "马力欧惊奇"
+    ],
+    "summary": "花花王国的关卡里藏着会改变规则的惊奇花。碰到它，水管可能开始爬动，熟悉的地形也会突然变样。选好徽章给自己添一项能力，尝试用大象鼻子喷水，和伙伴一起寻找隐藏出口与惊奇种子。",
+    "details": {
+      "version": "Switch 版",
+      "region": "美国",
+      "source": "Nintendo",
+      "storeUrl": "https://www.nintendo.com/us/store/products/super-mario-bros-wonder-switch/",
+      "developer": "Nintendo",
+      "mode": "单人、本地多人、在线多人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "超级马力欧兄弟 惊奇",
+    "tags": [
+      "平台",
+      "家庭"
+    ],
+    "platform": "switch",
+    "coverImage": "/static/games/db-sw-11/cover.jpg",
+    "coverColor": "#3498DB",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-sw-12",
+    "originalTitle": "Pokémon Legends: Arceus",
+    "aliases": [
+      "Pokemon Legends Arceus",
+      "阿尔宙斯"
+    ],
+    "summary": "加入银河队调查组，走进仍被称作洗翠的辽阔原野。藏进草丛观察宝可梦，选择直接投球捕捉或让伙伴出战。不同物种有各自的研究课题，完成观察和捕捉记录，逐步编写这片土地的图鉴。",
+    "details": {
+      "version": "Switch 版",
+      "region": "美国",
+      "source": "Nintendo",
+      "storeUrl": "https://www.nintendo.com/us/store/products/pokemon-legends-arceus-switch/",
+      "developer": "Game Freak",
+      "mode": "单人、在线多人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "宝可梦传说 阿尔宙斯",
+    "tags": [
+      "动作",
+      "RPG"
+    ],
+    "platform": "switch",
+    "coverImage": "/static/games/db-sw-12/cover.jpg",
+    "coverColor": "#1A5276",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-sw-13",
+    "originalTitle": "Metroid Prime Remastered",
+    "aliases": [
+      "密特罗德究极复刻版",
+      "银河战士究极"
+    ],
+    "summary": "透过萨姆斯的头盔探索塔隆 IV。扫描遗迹和生物可以了解这里发生过什么，切换光束与面罩则能找到新的通路。遇到狭缝时变成球体，在管道和轨道之间寻找隐藏的装备与能量罐。",
+    "details": {
+      "version": "复刻版",
+      "region": "美国",
+      "source": "Nintendo",
+      "storeUrl": "https://www.nintendo.com/us/store/products/metroid-prime-remastered-switch/",
+      "developer": "Retro Studios",
+      "mode": "单人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "银河战士 究极",
+    "tags": [
+      "动作",
+      "探索"
+    ],
+    "platform": "switch",
+    "coverImage": "/static/games/db-sw-13/cover.jpg",
+    "coverColor": "#F39C12",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-sw-14",
+    "originalTitle": "Luigi’s Mansion 3",
+    "aliases": [
+      "路易吉鬼屋3",
+      "Luigi's Mansion 3"
+    ],
+    "summary": "一场酒店假期变成了营救同伴的冒险。路易吉背着吸尘器逐层搜寻，在不同主题的楼层里用闪光灯照住幽灵，再把它们吸进背包。召出傀易吉穿过栅栏，配合本体解开需要两处同时操作的机关。",
+    "details": {
+      "version": "Switch 版",
+      "region": "美国",
+      "source": "Nintendo",
+      "storeUrl": "https://www.nintendo.com/us/store/products/luigis-mansion-3-switch/",
+      "developer": "Next Level Games",
+      "mode": "单人、本地多人、在线多人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "路易吉洋馆3",
+    "tags": [
+      "动作",
+      "解谜"
+    ],
+    "platform": "switch",
+    "coverImage": "/static/games/db-sw-14/cover.jpg",
+    "coverColor": "#196F3D",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "db-sw-15",
+    "originalTitle": "Pikmin 4",
+    "aliases": [
+      "皮克敏 4"
+    ],
+    "summary": "作为救援队新人，你和太空犬欧庆一起寻找失散的队员。指挥不同颜色的皮克敏搬运宝物、拆除障碍并对付比自己大得多的生物。日落之前把队伍带回基地，再盘算第二天如何分配有限的人手。",
+    "details": {
+      "version": "Switch 版",
+      "region": "美国",
+      "source": "Nintendo",
+      "storeUrl": "https://www.nintendo.com/us/store/products/pikmin-4-switch/",
+      "developer": "Nintendo",
+      "mode": "单人、本地多人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "皮克敏4",
+    "tags": [
+      "策略",
+      "解谜"
+    ],
+    "platform": "switch",
+    "coverImage": "/static/games/db-sw-15/cover.jpg",
+    "coverColor": "#D4AC0D",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "g-black-myth",
+    "originalTitle": "Black Myth: Wukong",
+    "aliases": [
+      "黑猴",
+      "黑神话悟空"
+    ],
+    "summary": "天命人手持长棍走入取材自《西游记》的山林和寺庙。你需要观察妖怪的起手动作，闪避后积累棍势，在合适的距离切换棍法。定身、变身和各类法宝提供不同的应对方式，岔路中还藏着支线与强敌。",
+    "details": {
+      "version": "Steam 版",
+      "region": "国际商店",
+      "source": "Steam",
+      "storeUrl": "https://store.steampowered.com/app/2358720/",
+      "storeId": "2358720",
+      "developer": "游戏科学",
+      "mode": "单人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "黑神话：悟空",
+    "tags": [
+      "动作",
+      "神话",
+      "单机"
+    ],
+    "platform": "steam",
+    "coverImage": "/static/games/g-black-myth/capsule.jpg",
+    "coverColor": "#8B3A1A",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "g-gow-ragnarok",
+    "originalTitle": "God of War Ragnarök",
+    "aliases": [
+      "战神5",
+      "God of War Ragnarok"
+    ],
+    "summary": "奎托斯和阿特柔斯穿行于北欧神话的不同国度，寻找预言背后的线索。你可以在冰霜战斧与双刀之间切换，借助同伴的箭矢限制敌人。武器也能用来牵引机关和冻结水流，为探索废墟开辟新的道路。",
+    "details": {
+      "version": "PS5 版",
+      "region": "美国",
+      "source": "PlayStation",
+      "storeUrl": "https://www.playstation.com/en-us/games/god-of-war-ragnarok/",
+      "developer": "Santa Monica Studio",
+      "mode": "单人",
+      "coverSource": "待核对版本、尺寸或授权"
+    },
+    "title": "战神：诸神黄昏",
+    "tags": [
+      "动作",
+      "叙事",
+      "冒险"
+    ],
+    "platform": "ps5",
+    "coverImage": "",
+    "coverColor": "#2B4A6F",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "g-hollow-knight",
+    "originalTitle": "Hollow Knight",
+    "aliases": [
+      "窟窿骑士"
+    ],
+    "summary": "握着一柄骨钉，沿着被遗忘的井口进入圣巢。顺着地图师的哼唱寻找地图，在长椅上调换护符，再向地底深处走去。学会冲刺和蹬墙后，曾经够不着的平台也许正通向另一个城区。",
+    "details": {
+      "version": "Steam 版",
+      "region": "国际商店",
+      "source": "Steam",
+      "storeUrl": "https://store.steampowered.com/app/367520/",
+      "storeId": "367520",
+      "developer": "Team Cherry",
+      "mode": "单人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "空洞骑士",
+    "tags": [
+      "银河恶魔城",
+      "独立",
+      "挑战"
+    ],
+    "platform": "steam",
+    "coverImage": "/static/games/g-hollow-knight/capsule.jpg",
+    "coverColor": "#1A1F3A",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  },
+  {
+    "id": "g-zelda-totk",
+    "originalTitle": "The Legend of Zelda: Tears of the Kingdom",
+    "aliases": [
+      "王国之泪",
+      "塞尔达",
+      "TotK"
+    ],
+    "summary": "跟随林克穿梭在海拉鲁的天空、地表和地底，调查王国突如其来的变化。用究极手把木板、轮子和风扇拼成载具，把手边的材料装上武器。面对同一道神庙机关，搭桥和倒转时间也许都能通关。",
+    "details": {
+      "version": "Switch 版",
+      "region": "美国",
+      "source": "Nintendo",
+      "storeUrl": "https://www.nintendo.com/us/store/products/the-legend-of-zelda-tears-of-the-kingdom-switch/",
+      "developer": "Nintendo",
+      "mode": "单人",
+      "coverSource": "项目已有封面"
+    },
+    "title": "塞尔达传说：王国之泪",
+    "tags": [
+      "冒险",
+      "开放世界",
+      "解谜"
+    ],
+    "platform": "switch",
+    "coverImage": "/static/games/g-zelda-totk/cover.jpg",
+    "coverColor": "#2F6B4A",
+    "status": "active",
+    "reviewedAt": "2026-12-20",
+    "manual": true
+  }
+]
